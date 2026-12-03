@@ -192,8 +192,8 @@
       </div>
 
       <ol class="text-sm text-slate-700 space-y-1.5 list-decimal list-inside bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-        <li>Acesse <strong>aistudio.google.com</strong> com sua conta Google.</li>
-        <li>Clique em <strong>Get API key</strong> e depois em <strong>Create API key</strong>.</li>
+        <li>Acesse <strong>aistudio.google.com/app/apikey</strong> com sua conta Google.</li>
+        <li>Clique em <strong>Create API key</strong> (Criar chave de API).</li>
         <li>Copie a chave gerada e cole no campo abaixo.</li>
       </ol>
 
@@ -230,6 +230,7 @@
     let records = [];
     let activeFilter = 'TODOS';
     let privacyMode = false;
+    let cachedModels = null;
 
     const DEMO_RECORDS = [
       {
@@ -421,17 +422,64 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
       });
     }
 
+    // Descobre automaticamente os modelos ativos na chave de API do usuário
+    async function discoverCandidateModels(apiKey) {
+      if (cachedModels && cachedModels.length) return cachedModels;
+      const fallbacks = ['gemini-2.5-flash', 'gemini-flash-latest'];
+      try {
+        const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(listUrl);
+        if (!res.ok) return fallbacks;
+        const data = await res.json();
+        const available = (data.models || []).filter(m =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          typeof m.name === 'string' &&
+          m.name.toLowerCase().includes('gemini') &&
+          !/(embedding|tts|image|imagen|veo|lyria|aqa|robotics|computer-use|audio)/i.test(m.name)
+        );
+
+        const scoreModel = (m) => {
+          const n = m.name.toLowerCase();
+          let score = 0;
+          if (n.includes('flash')) score += 120;
+          if (n.includes('latest')) score += 40;
+          if (n.includes('lite')) score -= 15;
+          if (n.includes('preview') || n.includes('exp')) score -= 5;
+          if (n.includes('2.0')) score -= 80;
+          if (n.includes('1.5')) score -= 120;
+          const verMatch = n.match(/gemini-(\d+)(?:\.(\d+))?/);
+          if (verMatch) {
+            score += parseInt(verMatch[1], 10) * 25 + parseInt(verMatch[2] || '0', 10) * 3;
+          }
+          return score;
+        };
+
+        available.sort((a, b) => scoreModel(b) - scoreModel(a));
+        const discovered = available
+          .map(m => m.name.replace(/^models\//, ''))
+          .slice(0, 5);
+
+        const combined = [...new Set([...discovered, ...fallbacks])];
+        cachedModels = combined;
+        return combined;
+      } catch (e) {
+        console.warn('Falha ao listar modelos, usando fallback:', e);
+        return fallbacks;
+      }
+    }
+
     async function callGeminiAPI(parts) {
       const apiKey = getApiKey();
       if (!apiKey) {
         throw new Error('NO_API_KEY');
       }
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = await discoverCandidateModels(apiKey);
       let lastError = null;
 
       for (const model of models) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -453,7 +501,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         } else {
           const errBody = await response.json().catch(() => ({}));
           lastError = new Error(errBody?.error?.message || `Erro HTTP ${response.status}`);
-          if (response.status === 400 || response.status === 401 || response.status === 403) {
+          if (response.status === 401 || response.status === 403) {
             throw lastError;
           }
         }
@@ -496,14 +544,14 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
           records.unshift({
             id: 'err-' + Date.now() + '-' + i,
             arquivo: file.name,
-            nome: 'Erro na leitura',
+            nome: 'Falha técnica na leitura',
             cpf: '-',
             cid: '-',
-            tipoDocumento: 'Não identificado',
+            tipoDocumento: 'Erro de Conexão/API',
             dataEmissao: '-',
             permanente: '-',
-            status: 'PENDENCIA',
-            resumoExecutivo: `Não foi possível analisar este arquivo: ${err.message}`,
+            status: 'ERRO',
+            resumoExecutivo: `Não foi possível concluir a chamada à API: ${err.message}`,
             criterios: [],
             mensagemDevolutiva: ''
           });
@@ -513,7 +561,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
 
       progressArea.classList.add('hidden');
       document.getElementById('fileInput').value = '';
-      showToast(`Análise concluída (${files.length} arquivo${files.length > 1 ? 's' : ''}).`);
+      showToast(`Processamento finalizado (${files.length} arquivo${files.length > 1 ? 's' : ''}).`);
     }
 
     async function processRawText() {
@@ -558,6 +606,9 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
       }
       if (status === 'REVISAO') {
         return { label: '🟡 Revisão Humana', classes: 'bg-amber-100 text-amber-900 border-amber-300' };
+      }
+      if (status === 'ERRO') {
+        return { label: '⚠️ Erro Técnico', classes: 'bg-slate-200 text-slate-900 border-slate-400' };
       }
       return { label: '🔴 Pendência', classes: 'bg-rose-100 text-rose-900 border-rose-300' };
     }
@@ -724,6 +775,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         return;
       }
       localStorage.setItem(STORAGE_KEY, val);
+      cachedModels = null;
       updateApiStatusUI();
       closeApiModal();
       showToast('Modo Real ativado! Você já pode subir laudos.');
@@ -731,6 +783,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
 
     document.getElementById('removeApiKeyBtn').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
+      cachedModels = null;
       document.getElementById('apiKeyInput').value = '';
       updateApiStatusUI();
       closeApiModal();
