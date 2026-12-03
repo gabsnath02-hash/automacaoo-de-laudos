@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriagemPcD AI — Copiloto de Análise de Laudos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            navy: '#0F2942',
+            brand: '#1D63ED',
+            ice: '#F4F7FB',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F4F7FB;
+      color: #0F2942;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-slide {
+      animation: fadeSlide 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-navy">
+
+  <!-- Banner Discreto de LGPD -->
+  <div class="bg-[#0F2942] text-slate-100 text-xs sm:text-sm py-2.5 px-4 border-b border-slate-700/60">
+    <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center">
+      <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.249-8.25-3.286zm0 13.036h.008v.008H12v-.008z"/>
+      </svg>
+      <span>
+        <strong class="font-semibold text-white">Modo Prova de Conceito (PoC) — LGPD:</strong>
+        Utilize exclusivamente laudos fictícios para demonstração. Dados de saúde reais exigem ambiente corporativo homologado.
+      </span>
+    </div>
+  </div>
+
+  <!-- Cabeçalho Principal -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-sm/50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#0F2942] to-[#1D63ED] flex items-center justify-center text-white shadow-md shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-[#0F2942] tracking-tight">TriagemPcD AI</h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-[#1D63ED] border border-blue-200/80">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#1D63ED]"></span>
+              PoC • Análise em Lote
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500">Copiloto de Análise de Laudos Caracterizadores • RH / Processos Diferenciados</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnLoadMock" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#1D63ED] hover:bg-blue-700 active:scale-[0.99] transition shadow-sm cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 00-1.883 2.542l.857 6a2.25 2.25 0 002.227 1.932H19.05a2.25 2.25 0 002.227-1.932l.857-6a2.25 2.25 0 00-1.883-2.542m-16.5 0V6A2.25 2.25 0 016 3.75h3.879a1.5 1.5 0 011.06.44l2.122 2.12a1.5 1.5 0 001.06.44H18A2.25 2.25 0 0120.25 9v.776"/>
+          </svg>
+          Carregar Lote Fictício (4 Laudos)
+        </button>
+
+        <button id="btnExportCsv" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#0F2942] bg-white hover:bg-slate-50 border border-slate-200 active:scale-[0.99] transition shadow-sm cursor-pointer">
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+          </svg>
+          Exportar CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Faixa de KPIs -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" aria-label="Indicadores de Triagem">
+      <!-- Total -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Analisado</p>
+          <p id="kpiTotal" class="text-2xl sm:text-3xl font-extrabold text-[#0F2942] mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-slate-100 text-[#0F2942] flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Verde -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-emerald-200/70 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-emerald-700 uppercase tracking-wider">Pré-aprovados</p>
+          <p id="kpiGreen" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Amarelo -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-amber-200/70 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-amber-700 uppercase tracking-wider">Revisão Humana</p>
+          <p id="kpiYellow" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Vermelho -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-rose-200/70 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-rose-700 uppercase tracking-wider">Pendências</p>
+          <p id="kpiRed" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Área de Upload em Lote + Texto Colado -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col lg:flex-row gap-4 items-stretch">
+        <!-- Dropzone -->
+        <div id="dropZone" class="flex-1 border-2 border-dashed border-slate-300 hover:border-[#1D63ED] hover:bg-blue-50/30 rounded-xl p-5 transition cursor-pointer flex flex-col sm:flex-row items-center justify-between gap-4">
+          <input id="fileInput" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" />
+          <div class="flex items-center gap-4 text-center sm:text-left">
+            <div class="w-12 h-12 rounded-xl bg-blue-50 text-[#1D63ED] flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-[#0F2942]">Arraste laudos fictícios (JPG, PNG ou PDF) para análise em lote com IA</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Envie um ou vários arquivos de uma vez. A IA avalia os 7 critérios da Lei 13.146/2015 e Decreto 3.298/1999.</p>
+            </div>
+          </div>
+          <span class="px-4 py-2 rounded-xl bg-slate-100 text-[#0F2942] text-xs sm:text-sm font-semibold whitespace-nowrap hover:bg-slate-200 transition">
+            Selecionar Arquivos
+          </span>
+        </div>
+
+        <!-- Botão Analisar Texto -->
+        <button id="btnOpenTextModal" type="button" class="lg:w-56 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 p-4 flex flex-row lg:flex-col items-center justify-center gap-2 text-center transition cursor-pointer">
+          <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-[#0F2942] flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-[#0F2942]">Analisar Texto Colado</p>
+            <p class="text-xs text-slate-500">Cole a transcrição de um laudo</p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Barra de Progresso de Lote -->
+      <div id="batchProgressContainer" class="hidden mt-4 pt-4 border-t border-slate-100">
+        <div class="flex items-center justify-between text-xs sm:text-sm mb-1.5">
+          <span id="batchProgressLabel" class="font-medium text-[#0F2942] flex items-center gap-2">
+            <svg class="w-4 h-4 animate-spin text-[#1D63ED]" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Processando lote...
+          </span>
+          <span id="batchProgressPercent" class="font-semibold text-[#1D63ED]">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+          <div id="batchProgressBar" class="bg-[#1D63ED] h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Painel Principal em Duas Colunas -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Coluna Esquerda: Fila de Laudos -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-[#0F2942]">Fila de Triagem</h2>
+            <button id="btnClearQueue" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-600 transition hidden cursor-pointer">
+              Limpar fila
+            </button>
+          </div>
+          <!-- Filtros de Semáforo -->
+          <div class="flex flex-wrap gap-1.5" id="filterBar">
+            <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F2942] text-white transition cursor-pointer">Todos</button>
+            <button data-filter="green" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer">🟢 Verde</button>
+            <button data-filter="yellow" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition cursor-pointer">🟡 Amarelo</button>
+            <button data-filter="red" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer">🔴 Vermelho</button>
+          </div>
+        </div>
+
+        <!-- Lista -->
+        <div id="queueList" class="divide-y divide-slate-100 max-h-[680px] overflow-y-auto custom-scroll">
+          <!-- Estado Vazio -->
+          <div class="p-8 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-[#0F2942]">Nenhum laudo na fila ainda</p>
+              <p class="text-xs text-slate-500 mt-1">Clique em <strong>"Carregar Lote Fictício (4 Laudos)"</strong> no topo ou envie arquivos de teste para iniciar a triagem.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coluna Direita: Painel de Detalhes -->
+      <div id="detailPanel" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 min-h-[420px]">
+        <div class="h-full flex flex-col items-center justify-center text-center py-16 space-y-3">
+          <div class="w-16 h-16 rounded-2xl bg-blue-50 text-[#1D63ED] flex items-center justify-center">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/>
+            </svg>
+          </div>
+          <h3 class="text-base font-bold text-[#0F2942]">Selecione um laudo para ver o parecer detalhado</h3>
+          <p class="text-sm text-slate-500 max-w-md">
+            Aqui você verá o checklist completo dos 7 critérios legais, os dados extraídos automaticamente e a mensagem pronta de devolutiva para o candidato.
+          </p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="border-t border-slate-200/80 bg-white mt-8 py-4 px-4">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>TriagemPcD AI • Protótipo de Apoio à Decisão Humana (Lei 13.146/2015 • Decreto 3.298/1999 • IN SIT/MTE 98/2012)</span>
+      <span>A decisão final de enquadramento é sempre da analista responsável.</span>
+    </div>
+  </footer>
+
+  <!-- Modal: Analisar Texto Colado -->
+  <div id="textModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-xl border border-slate-200 overflow-hidden animate-fade-slide">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#0F2942]">Analisar Texto de Laudo (Fictício)</h3>
+        <button id="btnCloseTextModal" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-500">Cole abaixo o texto transcrito de um laudo fictício para testar a análise via IA segundo os 7 critérios oficiais.</p>
+        <textarea id="pastedTextInput" rows="7" placeholder="Ex: LAUDO CARACTERIZADOR DE DEFICIÊNCIA&#10;Nome: João da Silva (Fictício)&#10;CID: H54.4&#10;Descrição: Visão monocular permanente...&#10;Data: 15/09/2026&#10;Dr. Carlos Souza - CRM 52-11122-0..." class="w-full rounded-xl border border-slate-300 p-3 text-sm text-[#0F2942] focus:outline-none focus:ring-2 focus:ring-[#1D63ED] focus:border-transparent"></textarea>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button id="btnCancelTextModal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">Cancelar</button>
+        <button id="btnSubmitPastedText" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-[#1D63ED] hover:bg-blue-700 transition cursor-pointer">Analisar com IA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Visualizar Documento / Simulação -->
+  <div id="docModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-fade-slide">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="docModalTitle" class="text-base font-bold text-[#0F2942]">Visualização do Documento</h3>
+          <p id="docModalSubtitle" class="text-xs text-slate-500">Documento fictício para demonstração</p>
+        </div>
+        <button id="btnCloseDocModal" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="docModalBody" class="p-5 overflow-y-auto custom-scroll bg-slate-50 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0F2942] text-white text-sm font-medium shadow-lg border border-slate-700">
+    <span id="toastIcon"></span>
+    <span id="toastMessage"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ESTADO DA APLICAÇÃO
+    // =========================================================================
+    const state = {
+      reports: [],
+      selectedId: null,
+      activeFilter: 'all',
+      isProcessing: false
+    };
+
+    // =========================================================================
+    // DADOS FICTÍCIOS (100% INVENTADOS PARA DEMONSTRAÇÃO SEGURA - LGPD)
+    // =========================================================================
+    const MOCK_REPORTS = [
+      {
+        id: 'mock-1',
+        sourceType: 'mock',
+        fileName: 'laudo_lucas_mendes_ficticio.pdf',
+        candidateName: 'Lucas Mendes Ferreira',
+        status: 'green',
+        statusLabel: 'Pré-aprovado (Via Rápida)',
+        cid: 'H54.2',
+        cidCategory: 'Deficiência Visual — Baixa Visão',
+        issueDate: '14/08/2025',
+        permanence: 'Permanente',
+        summary: 'Documentação completa e legível. CID H54.2 de enquadramento direto, condição descrita como permanente, laudo oftalmológico com tabela de Snellen anexado e dupla validação (médico + candidato) presente.',
+        attentionPoints: 'Nenhum impedimento encontrado. Pronto para conferência final rápida.',
+        checklist: [
+          { title: '1. Qualidade e Legibilidade do Arquivo', status: 'ok', detail: 'PDF digital nítido, sem cortes, reflexos ou trechos ilegíveis.' },
+          { title: '2. Validação Médica (Assinatura + Carimbo/CRM ou QR Code)', status: 'ok', detail: 'Assinatura médica legível com carimbo e CRM 52-99881-0.' },
+          { title: '3. Assinatura do Candidato (Termo de Ciência / Cota)', status: 'ok', detail: 'Assinatura do candidato presente no termo de autorização para enquadramento.' },
+          { title: '4. Classificação do CID (Enquadramento Direto vs. Limítrofe)', status: 'ok', detail: 'CID H54.2 (Visão subnormal em ambos os olhos) — enquadramento padrão aceito.' },
+          { title: '5. Descrições Obrigatórias (Impedimentos e Limitações)', status: 'ok', detail: 'Impedimentos visuais e limitações em atividades diárias devidamente descritos.' },
+          { title: '6. Permanência e Validade (Regra de 1 ano)', status: 'ok', detail: 'Condição permanente (emitido em 14/08/2025). Data aceita pela regra de permanência.' },
+          { title: '7. Exame ou Laudo Complementar Exigido', status: 'ok', detail: 'Laudo oftalmológico complementar com acuidade visual (Snellen) anexado.' }
+        ],
+        feedbackMessage: 'Olá, Lucas! Recebemos o seu Laudo Caracterizador de Deficiência e o exame oftalmológico complementar. A documentação passou pela triagem inicial com sucesso e seguiu para a etapa final de validação do processo seletivo. Em breve retornaremos com os próximos passos!',
+        mockDoc: {
+          cpf: '000.111.222-33 (Fictício)',
+          origin: 'Congênita',
+          impediments: 'Visão subnormal bilateral permanente (CID H54.2), com acuidade visual corrigida de 20/200 no melhor olho.',
+          limitations: 'Limitação para atividades que exijam visão plena de detalhes finos; utiliza ampliação de tela em computador.',
+          enquadramento: 'III - Deficiência Visual (Baixa Visão) • Laudo oftalmológico (Snellen) anexado',
+          doctor: 'Dra. Beatriz Nogueira — CRM 52-99881-0 (Assinado e Carimbado)',
+          candidateSigned: true,
+          date: '14/08/2025',
+          visualNote: null
+        }
+      },
+      {
+        id: 'mock-2',
+        sourceType: 'mock',
+        fileName: 'laudo_mariana_costa_ficticio.pdf',
+        candidateName: 'Mariana Costa Silva',
+        status: 'yellow',
+        statusLabel: 'Revisão Humana Prioritária',
+        cid: 'M79.7',
+        cidCategory: 'CID Limítrofe — Fibromialgia',
+        issueDate: '10/10/2026',
+        permanence: 'Não especificada como permanente',
+        summary: 'Documentação formalmente válida e recente (10/10/2026), com CRM e assinaturas corretas. Porém, o CID M79.7 (Fibromialgia) é limítrofe (distinção doença vs. deficiência) e exige avaliação criteriosa da analista sobre as limitações funcionais.',
+        attentionPoints: 'CID limítrofe (M79.7 - Fibromialgia); verificar se a descrição funcional caracteriza deficiência nos termos da Lei 13.146/2015.',
+        checklist: [
+          { title: '1. Qualidade e Legibilidade do Arquivo', status: 'ok', detail: 'Documento digitalizado com boa leitura de todos os campos.' },
+          { title: '2. Validação Médica (Assinatura + Carimbo/CRM ou QR Code)', status: 'ok', detail: 'Assinatura digital com QR Code de verificação e CRM 52-84721-3.' },
+          { title: '3. Assinatura do Candidato (Termo de Ciência / Cota)', status: 'ok', detail: 'Termo de ciência devidamente assinado pela candidata.' },
+          { title: '4. Classificação do CID (Enquadramento Direto vs. Limítrofe)', status: 'warn', detail: 'CID M79.7 (Fibromialgia) requer análise técnica diferenciada entre doença e deficiência.' },
+          { title: '5. Descrições Obrigatórias (Impedimentos e Limitações)', status: 'warn', detail: 'Descreve dor crônica e fadiga; analista deve validar se há barreira de participação social caracterizada.' },
+          { title: '6. Permanência e Validade (Regra de 1 ano)', status: 'ok', detail: 'Emitido em 10/10/2026 (dentro do prazo padrão de 1 ano).' },
+          { title: '7. Exame ou Laudo Complementar Exigido', status: 'warn', detail: 'Recomenda-se verificar relatório detalhado de reumatologista para embasar o enquadramento.' }
+        ],
+        feedbackMessage: 'Olá, Mariana! Recebemos o seu laudo médico. Como a condição informada (CID M79.7) exige uma avaliação técnica mais detalhada para o enquadramento legal na cota PcD, seu documento foi encaminhado para revisão prioritária da nossa equipe especialista. Caso precisemos de um relatório complementar descrevendo as limitações funcionais diárias, entraremos em contato.',
+        mockDoc: {
+          cpf: '000.222.333-44 (Fictício)',
+          origin: 'Doença comum',
+          impediments: 'Quadro de fibromialgia (CID M79.7) com dor musculoesquelética difusa crônica e rigidez matinal.',
+          limitations: 'Dificuldade para permanecer longos períodos em pé ou realizar esforço físico repetitivo.',
+          enquadramento: 'I - Deficiência Física (assinalado "outras - especificar: Fibromialgia")',
+          doctor: 'Dr. Henrique Vasconcelos — CRM 52-84721-3 (Assinatura Digital + QR Code)',
+          candidateSigned: true,
+          date: '10/10/2026',
+          visualNote: null
+        }
+      },
+      {
+        id: 'mock-3',
+        sourceType: 'mock',
+        fileName: 'laudo_rafael_oliveira_ficticio.jpg',
+        candidateName: 'Rafael Oliveira Santos',
+        status: 'red',
+        statusLabel: 'Pendência (Devolutiva Rápida)',
+        cid: 'F84.0',
+        cidCategory: 'TEA — Transtorno do Espectro Autista',
+        issueDate: '05/06/2026',
+        permanence: 'Permanente',
+        summary: 'Apesar de o CID F84.0 (TEA) ter enquadramento direto pela Lei 12.764/2012 e data recente, há 3 pendências documentais que impedem a aprovação: falta assinatura do candidato, falta laudo do especialista e o carimbo/CRM está parcialmente ilegível.',
+        attentionPoints: 'Carimbo/CRM ilegível; falta assinatura do candidato no termo de ciência; falta laudo complementar do especialista (neurologista/psiquiatra).',
+        checklist: [
+          { title: '1. Qualidade e Legibilidade do Arquivo', status: 'warn', detail: 'Texto principal legível, mas área do carimbo médico está borrada.' },
+          { title: '2. Validação Médica (Assinatura + Carimbo/CRM ou QR Code)', status: 'fail', detail: 'Carimbo com número do CRM parcialmente ilegível e sem QR Code digital.' },
+          { title: '3. Assinatura do Candidato (Termo de Ciência / Cota)', status: 'fail', detail: 'Campo "Assinatura do empregado/candidato" está em branco.' },
+          { title: '4. Classificação do CID (Enquadramento Direto vs. Limítrofe)', status: 'ok', detail: 'CID F84.0 (Autismo Infantil / TEA) — enquadramento legal direto.' },
+          { title: '5. Descrições Obrigatórias (Impedimentos e Limitações)', status: 'ok', detail: 'Impedimentos de comunicação social e limitações descritos no formulário.' },
+          { title: '6. Permanência e Validade (Regra de 1 ano)', status: 'ok', detail: 'Condição permanente e emissão recente (05/06/2026).' },
+          { title: '7. Exame ou Laudo Complementar Exigido', status: 'fail', detail: 'Item IV-b (TEA) exige anexo do laudo do médico especialista, não localizado.' }
+        ],
+        feedbackMessage: 'Olá, Rafael! Analisamos o laudo enviado e precisamos de 3 pequenos ajustes para concluir a validação do seu enquadramento (CID F84.0):\n1) Assinar o campo "Assinatura do empregado/candidato" no rodapé do Laudo Caracterizador;\n2) Enviar uma foto mais nítida da área do carimbo e CRM do médico (que ficou borrada);\n3) Anexar o laudo complementar do médico especialista (psiquiatra ou neurologista).\nAssim que nos reenviar, daremos prioridade à sua análise!',
+        mockDoc: {
+          cpf: '000.333.444-55 (Fictício)',
+          origin: 'Congênita',
+          impediments: 'Transtorno do Espectro Autista (CID F84.0) com déficits persistentes na comunicação e interação social.',
+          limitations: 'Necessita de instruções claras e previsibilidade na rotina de trabalho.',
+          enquadramento: 'IV b - Deficiência Mental Lei 12.764/2012 (Espectro Autista) • [Sem anexo do especialista]',
+          doctor: 'Dr. [Carimbo borrado / CRM parcialmente ilegível]',
+          candidateSigned: false,
+          date: '05/06/2026',
+          visualNote: 'Alerta visual: Área do carimbo borrada e campo de assinatura do candidato em branco.'
+        }
+      },
+      {
+        id: 'mock-4',
+        sourceType: 'mock',
+        fileName: 'foto_laudo_camila_rocha_ficticio.jpg',
+        candidateName: 'Camila Almeida Rocha',
+        status: 'red',
+        statusLabel: 'Pendência (Vencido e Foto Ruim)',
+        cid: 'M54.5',
+        cidCategory: 'Dor Lombar Baixa (Não Permanente)',
+        issueDate: '12/03/2023',
+        permanence: 'Não permanente / Não especificada',
+        summary: 'Documento reprovado na triagem de entrada: laudo emitido em 12/03/2023 (fora do prazo padrão de 1 ano para condições não permanentes) e foto com reflexo/corte na região da assinatura médica.',
+        attentionPoints: 'Laudo vencido (mais de 1 ano sem indicação de permanência); foto com reflexo/corte na assinatura médica; CID M54.5 não caracteriza deficiência sem descrição detalhada.',
+        checklist: [
+          { title: '1. Qualidade e Legibilidade do Arquivo', status: 'fail', detail: 'Foto com forte reflexo de flash e corte na margem inferior direita.' },
+          { title: '2. Validação Médica (Assinatura + Carimbo/CRM ou QR Code)', status: 'fail', detail: 'Assinatura médica cortada na fotografia, impossibilitando conferência do CRM.' },
+          { title: '3. Assinatura do Candidato (Termo de Ciência / Cota)', status: 'warn', detail: 'Rodapé parcialmente cortado; não é possível confirmar a assinatura.' },
+          { title: '4. Classificação do CID (Enquadramento Direto vs. Limítrofe)', status: 'warn', detail: 'CID M54.5 (Dor lombar baixa) costuma ser condição clínica/doença, não deficiência direta.' },
+          { title: '5. Descrições Obrigatórias (Impedimentos e Limitações)', status: 'fail', detail: 'Apenas cita "lombalgia", sem detalhar impedimento estrutural ou limitações funcionais.' },
+          { title: '6. Permanência e Validade (Regra de 1 ano)', status: 'fail', detail: 'Emitido em 12/03/2023 (superior a 1 ano) e sem declaração de condição permanente.' },
+          { title: '7. Exame ou Laudo Complementar Exigido', status: 'warn', detail: 'Não há exames ou relatório ortopédico atualizados anexados.' }
+        ],
+        feedbackMessage: 'Olá, Camila! Não conseguimos validar o documento enviado por dois motivos principais:\n1) A foto ficou com reflexo e cortou a parte inferior onde ficam a assinatura e o carimbo/CRM do médico;\n2) A data de emissão (12/03/2023) está acima do prazo padrão de 1 ano para condições que não constam como permanentes.\nPor favor, providencie um Laudo Caracterizador atualizado (com descrição detalhada das limitações e enquadramento) e envie uma foto nítida, em local iluminado e sem cortes.',
+        mockDoc: {
+          cpf: '000.444.555-66 (Fictício)',
+          origin: 'Não assinalada',
+          impediments: 'Lombalgia (CID M54.5).',
+          limitations: 'Campo deixado em branco.',
+          enquadramento: 'Nenhum quadro assinalado',
+          doctor: '[ÁREA CORTADA NA FOTO / REFLEXO DE FLASH]',
+          candidateSigned: false,
+          date: '12/03/2023',
+          visualNote: 'Alerta visual: Foto com reflexo intenso e margem inferior cortada.'
+        }
+      }
+    ];
+
+    // =========================================================================
+    // INTEGRAÇÃO REAL COM GEMINI API (gemini-3-flash-preview)
+    // =========================================================================
+    const apiKey = ""; // Fornecido automaticamente pelo ambiente em runtime
+
+    const SYSTEM_PROMPT = `Você é um copiloto especialista em triagem de Laudos Caracterizadores de Deficiência para RH / Processos Diferenciados no Brasil (baseado na Lei 13.146/2015, Decreto 3.298/1999, Lei 12.764/2012 e IN SIT/MTE 98/2012).
+Data de referência atual: 03/12/2026.
+
+Analise o documento (imagem, PDF ou texto) enviado e avalie RIGOROSAMENTE os 7 critérios abaixo:
+1. Qualidade e Legibilidade do Arquivo (nitidez, cortes, reflexos, texto legível).
+2. Validação Médica (presença de assinatura + carimbo/CRM OU assinatura digital/QR Code).
+3. Assinatura do Candidato (no termo de ciência / autorização de enquadramento na cota).
+4. Classificação do CID (CIDs padrão mais aceitos como F84, H54.4, H54.2, F90.3, F70 seguem fluxo direto; CIDs limítrofes de doença vs. deficiência como Fibromialgia M79.7 ou Lombalgia M54.5 exigem atenção/revisão humana).
+5. Descrições Obrigatórias (presença de descrição dos impedimentos corporais e das limitações em atividades da vida diária).
+6. Permanência e Validade (se a deficiência for descrita como permanente, data antiga é aceita; se NÃO for permanente ou não estiver especificado, exige emissão dentro de 1 ano em relação a 03/12/2026).
+7. Exame ou Laudo Complementar Exigido (ex: oftalmológico/Snellen para visual, audiograma para auditiva, laudo de especialista para TEA/Intelectual/Psicossocial).
+
+Regras de classificação final (status):
+- "green": Todos os critérios essenciais OK (legível, CRM/QR válido, assinatura candidato, CID de enquadramento direto, descrições presentes, data compatível com permanência).
+- "yellow": Documentação formalmente válida, mas exige revisão humana técnica (ex: CID limítrofe como fibromialgia, permanência ambígua ou descrição rasa).
+- "red": Qualquer pendência bloqueante (foto ilegível/cortada, falta CRM/assinatura médica, falta assinatura do candidato, laudo vencido > 1 ano para condição não permanente, ou falta exame complementar obrigatório).
+
+Responda EXCLUSIVAMENTE em Português do Brasil (pt-BR) seguindo o schema JSON especificado.`;
+
+    const RESPONSE_SCHEMA = {
+      type: "OBJECT",
+      properties: {
+        candidateName: { type: "STRING", description: "Nome do candidato encontrado no laudo ou 'Não identificado'" },
+        status: { type: "STRING", enum: ["green", "yellow", "red"] },
+        statusLabel: { type: "STRING", description: "Ex: 'Pré-aprovado (Via Rápida)', 'Revisão Humana Prioritária' ou 'Pendência (Devolutiva Rápida)'" },
+        cid: { type: "STRING", description: "Código CID encontrado ou 'Não informado'" },
+        cidCategory: { type: "STRING", description: "Categoria resumida da deficiência/condição" },
+        issueDate: { type: "STRING", description: "Data de emissão DD/MM/AAAA ou 'Não informada'" },
+        permanence: { type: "STRING", description: "'Permanente', 'Não permanente' ou 'Não especificada'" },
+        summary: { type: "STRING", description: "Resumo executivo de 2 a 3 frases sobre a triagem" },
+        attentionPoints: { type: "STRING", description: "Lista curta separada por ponto e vírgula dos pontos de atenção para exportação CSV" },
+        feedbackMessage: { type: "STRING", description: "Mensagem cordial e pronta para enviar ao candidato (confirmando recebimento ou listando exatamente o que precisa corrigir/reenviar)" },
+        checklist: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              status: { type: "STRING", enum: ["ok", "warn", "fail"] },
+              detail: { type: "STRING" }
+            },
+            required: ["title", "status", "detail"]
+          }
+        }
+      },
+      required: ["candidateName", "status", "statusLabel", "cid", "cidCategory", "issueDate", "permanence", "summary", "attentionPoints", "feedbackMessage", "checklist"]
+    };
+
+    async function fetchGeminiWithRetry(payload, maxRetries = 3) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (response.ok) {
+            return await response.json();
+          }
+          if (response.status === 429 || response.status >= 500) {
+            if (attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+          }
+          const errText = await response.text();
+          throw new Error(`HTTP ${response.status}: ${errText.slice(0, 140)}`);
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+          throw err;
+        }
+      }
+    }
+
+    async function analyzeWithGemini({ fileName, mimeType, base64Data, rawText, previewUrl }) {
+      const parts = [];
+      if (rawText) {
+        parts.push({ text: `Analise o seguinte texto de laudo médico:\n\n${rawText}` });
+      } else {
+        parts.push({ text: `Analise este arquivo de laudo (${fileName}) segundo os 7 critérios oficiais.` });
+        parts.push({
+          inlineData: {
+            mimeType: mimeType || 'image/jpeg',
+            data: base64Data
+          }
+        });
+      }
+
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: RESPONSE_SCHEMA
+        }
+      };
+
+      const result = await fetchGeminiWithRetry(payload);
+      const textOutput = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!textOutput) {
+        throw new Error('A IA não retornou conteúdo estruturado.');
+      }
+      const parsed = JSON.parse(textOutput);
+      return {
+        id: 'ai-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        sourceType: rawText ? 'text' : 'file',
+        fileName: fileName || 'texto_colado.txt',
+        previewUrl: previewUrl || null,
+        mimeType: mimeType || null,
+        rawText: rawText || null,
+        ...parsed
+      };
+    }
+
+    // =========================================================================
+    // UTILITÁRIOS
+    // =========================================================================
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const base64 = dataUrl.split(',')[1];
+          resolve({ base64, dataUrl });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const msg = document.getElementById('toastMessage');
+      msg.textContent = message;
+      if (type === 'success') {
+        icon.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>`;
+      } else if (type === 'error') {
+        icon.innerHTML = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>`;
+      } else {
+        icon.innerHTML = `<svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>`;
+      }
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Mensagem de devolutiva copiada!', 'success');
+      } catch (e) {
+        showToast('Não foi possível copiar automaticamente.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function setProgress(visible, percent = 0, label = '') {
+      const container = document.getElementById('batchProgressContainer');
+      const bar = document.getElementById('batchProgressBar');
+      const pct = document.getElementById('batchProgressPercent');
+      const lbl = document.getElementById('batchProgressLabel');
+      if (!visible) {
+        container.classList.add('hidden');
+        return;
+      }
+      container.classList.remove('hidden');
+      bar.style.width = `${percent}%`;
+      pct.textContent = `${Math.round(percent)}%`;
+      if (label) {
+        lbl.innerHTML = `
+          <svg class="w-4 h-4 animate-spin text-[#1D63ED]" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <span>${escapeHtml(label)}</span>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO DA INTERFACE
+    // =========================================================================
+    function getStatusConfig(status) {
+      if (status === 'green') {
+        return {
+          emoji: '🟢',
+          badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          dot: 'bg-emerald-500',
+          short: 'Pré-aprovado'
+        };
+      }
+      if (status === 'yellow') {
+        return {
+          emoji: '🟡',
+          badgeBg: 'bg-amber-50 text-amber-700 border-amber-200',
+          dot: 'bg-amber-500',
+          short: 'Revisão Humana'
+        };
+      }
+      return {
+        emoji: '🔴',
+        badgeBg: 'bg-rose-50 text-rose-700 border-rose-200',
+        dot: 'bg-rose-500',
+        short: 'Pendência'
+      };
+    }
+
+    function renderKPIs() {
+      const total = state.reports.length;
+      const green = state.reports.filter(r => r.status === 'green').length;
+      const yellow = state.reports.filter(r => r.status === 'yellow').length;
+      const red = state.reports.filter(r => r.status === 'red').length;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiGreen').textContent = green;
+      document.getElementById('kpiYellow').textContent = yellow;
+      document.getElementById('kpiRed').textContent = red;
+
+      const clearBtn = document.getElementById('btnClearQueue');
+      if (total > 0) clearBtn.classList.remove('hidden');
+      else clearBtn.classList.add('hidden');
+    }
+
+    function renderQueue() {
+      const container = document.getElementById('queueList');
+      const filtered = state.activeFilter === 'all'
+        ? state.reports
+        : state.reports.filter(r => r.status === state.activeFilter);
+
+      if (state.reports.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-[#0F2942]">Nenhum laudo na fila ainda</p>
+              <p class="text-xs text-slate-500 mt-1">Clique em <strong>"Carregar Lote Fictício (4 Laudos)"</strong> no topo ou envie arquivos de teste para iniciar a triagem.</p>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center text-sm text-slate-500">
+            Nenhum laudo encontrado neste filtro.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(report => {
+        const cfg = getStatusConfig(report.status);
+        const isSelected = report.id === state.selectedId;
+        return `
+          <button type="button" data-id="${report.id}" class="queue-item w-full text-left p-4 transition flex items-start justify-between gap-3 cursor-pointer ${isSelected ? 'bg-blue-50/70 border-l-4 border-l-[#1D63ED]' : 'hover:bg-slate-50 border-l-4 border-l-transparent'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-[#0F2942] truncate">${escapeHtml(report.candidateName)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-xs text-slate-500">
+                <span class="font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">CID ${escapeHtml(report.cid)}</span>
+                <span>•</span>
+                <span>Emissão: ${escapeHtml(report.issueDate)}</span>
+              </div>
+              <p class="text-xs text-slate-400 truncate mt-1">${escapeHtml(report.fileName)}</p>
+            </div>
+            <span class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${cfg.badgeBg}">
+              <span class="w-1.5 h-1.5 rounded-full ${cfg.dot}"></span>
+              ${cfg.short}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.queue-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedId = btn.dataset.id;
+          renderQueue();
+          renderDetail();
+        });
+      });
+    }
+
+    function renderChecklistIcon(status) {
+      if (status === 'ok') {
+        return `<span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+        </span>`;
+      }
+      if (status === 'warn') {
+        return `<span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008z"/></svg>
+        </span>`;
+      }
+      return `<span class="w-6 h-6 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </span>`;
+    }
+
+    function renderDetail() {
+      const panel = document.getElementById('detailPanel');
+      const report = state.reports.find(r => r.id === state.selectedId);
+
+      if (!report) {
+        panel.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-16 space-y-3">
+            <div class="w-16 h-16 rounded-2xl bg-blue-50 text-[#1D63ED] flex items-center justify-center">
+              <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/>
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-[#0F2942]">Selecione um laudo para ver o parecer detalhado</h3>
+            <p class="text-sm text-slate-500 max-w-md">
+              Aqui você verá o checklist completo dos 7 critérios legais, os dados extraídos automaticamente e a mensagem pronta de devolutiva para o candidato.
+            </p>
+          </div>`;
+        return;
+      }
+
+      const cfg = getStatusConfig(report.status);
+      const docBtnLabel = report.sourceType === 'mock'
+        ? 'Ver Simulação do Documento'
+        : (report.sourceType === 'text' ? 'Ver Texto Enviado' : 'Ver Arquivo Enviado');
+
+      panel.innerHTML = `
+        <div class="space-y-5 animate-fade-slide">
+          <!-- Topo do Detalhe -->
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${cfg.badgeBg}">
+                  ${cfg.emoji} ${escapeHtml(report.statusLabel)}
+                </span>
+                ${report.sourceType === 'mock' ? '<span class="text-xs font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">Caso Fictício</span>' : '<span class="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">Analisado via IA</span>'}
+              </div>
+              <h2 class="text-xl font-bold text-[#0F2942] mt-2">${escapeHtml(report.candidateName)}</h2>
+              <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(report.fileName)}</p>
+            </div>
+            <button id="btnViewDoc" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-[#1D63ED] bg-blue-50 hover:bg-blue-100 border border-blue-200/70 transition shrink-0 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              ${docBtnLabel}
+            </button>
+          </div>
+
+          <!-- Resumo Executivo -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-4">
+            <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Resumo Executivo da Triagem</p>
+            <p class="text-sm text-[#0F2942] leading-relaxed">${escapeHtml(report.summary)}</p>
+          </div>
+
+          <!-- Metadados Extraídos -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="rounded-xl border border-slate-200/80 p-3 bg-white">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase">CID Identificado</p>
+              <p class="text-sm font-bold text-[#0F2942] mt-0.5">${escapeHtml(report.cid)}</p>
+            </div>
+            <div class="rounded-xl border border-slate-200/80 p-3 bg-white">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase">Enquadramento</p>
+              <p class="text-sm font-semibold text-[#0F2942] mt-0.5 truncate" title="${escapeHtml(report.cidCategory)}">${escapeHtml(report.cidCategory)}</p>
+            </div>
+            <div class="rounded-xl border border-slate-200/80 p-3 bg-white">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase">Data de Emissão</p>
+              <p class="text-sm font-bold text-[#0F2942] mt-0.5">${escapeHtml(report.issueDate)}</p>
+            </div>
+            <div class="rounded-xl border border-slate-200/80 p-3 bg-white">
+              <p class="text-[11px] font-semibold text-slate-400 uppercase">Permanência</p>
+              <p class="text-sm font-semibold text-[#0F2942] mt-0.5">${escapeHtml(report.permanence)}</p>
+            </div>
+          </div>
+
+          <!-- Checklist dos 7 Critérios Oficiais -->
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <h3 class="text-sm font-bold text-[#0F2942]">Checklist Oficial (Lei 13.146/2015 • Decreto 3.298/1999 • IN 98/2012)</h3>
+            </div>
+            <div class="space-y-2">
+              ${(report.checklist || []).map(item => `
+                <div class="flex items-start gap-3 p-3 rounded-xl border border-slate-200/70 bg-white">
+                  ${renderChecklistIcon(item.status)}
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs sm:text-sm font-semibold text-[#0F2942]">${escapeHtml(item.title)}</p>
+                    <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHtml(item.detail)}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Mensagem Pronta de Devolutiva -->
+          <div class="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-[#0F2942] flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-[#1D63ED]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/>
+                </svg>
+                Mensagem Pronta de Devolutiva para o Candidato
+              </h3>
+              <button id="btnCopyFeedback" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#1D63ED] hover:bg-blue-700 transition cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/>
+                </svg>
+                Copiar Mensagem
+              </button>
+            </div>
+            <div class="bg-white rounded-xl border border-blue-100 p-3.5 text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(report.feedbackMessage)}</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btnCopyFeedback').addEventListener('click', () => {
+        copyTextToClipboard(report.feedbackMessage);
+      });
+
+      document.getElementById('btnViewDoc').addEventListener('click', () => {
+        openDocModal(report);
+      });
+    }
+
+    function openDocModal(report) {
+      const modal = document.getElementById('docModal');
+      const title = document.getElementById('docModalTitle');
+      const subtitle = document.getElementById('docModalSubtitle');
+      const body = document.getElementById('docModalBody');
+
+      title.textContent = report.candidateName;
+      subtitle.textContent = report.fileName;
+
+      if (report.sourceType === 'mock' && report.mockDoc) {
+        const d = report.mockDoc;
+        body.innerHTML = `
+          <div class="bg-white border border-slate-300 rounded-xl p-5 sm:p-6 shadow-sm space-y-4 text-xs text-slate-800 font-serif">
+            <div class="text-center border-b border-slate-300 pb-3">
+              <p class="text-sm font-bold tracking-wide uppercase">LAUDO CARACTERIZADOR DE DEFICIÊNCIA (SIMULAÇÃO FICTÍCIA)</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Lei 13.146/2015 • Decreto 3.298/1999 • Lei 12.764/2012 • IN SIT/MTE nº 98/2012</p>
+            </div>
+            ${d.visualNote ? `<div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-sans font-semibold">${escapeHtml(d.visualNote)}</div>` : ''}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 border-b border-slate-200 pb-3">
+              <div><strong>Nome:</strong> ${escapeHtml(report.candidateName)}</div>
+              <div><strong>CPF:</strong> ${escapeHtml(d.cpf)}</div>
+              <div><strong>CID:</strong> ${escapeHtml(report.cid)}</div>
+              <div><strong>Origem:</strong> ${escapeHtml(d.origin)}</div>
+            </div>
+            <div>
+              <p class="font-bold uppercase text-[11px] text-slate-600">Descrição dos Impedimentos:</p>
+              <p class="mt-1 p-2.5 bg-slate-50 rounded border border-slate-200">${escapeHtml(d.impediments)}</p>
+            </div>
+            <div>
+              <p class="font-bold uppercase text-[11px] text-slate-600">Descrição das Limitações (Atividades da Vida Diária):</p>
+              <p class="mt-1 p-2.5 bg-slate-50 rounded border border-slate-200">${escapeHtml(d.limitations)}</p>
+            </div>
+            <div>
+              <p class="font-bold uppercase text-[11px] text-slate-600">Enquadramento Assinalado:</p>
+              <p class="mt-1 p-2.5 bg-slate-50 rounded border border-slate-200">${escapeHtml(d.enquadramento)}</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-300">
+              <div class="p-2.5 rounded border border-slate-200">
+                <p class="text-[10px] uppercase text-slate-500">Data e Validação Médica</p>
+                <p class="font-semibold mt-1">Data: ${escapeHtml(d.date)}</p>
+                <p class="mt-0.5">${escapeHtml(d.doctor)}</p>
+              </div>
+              <div class="p-2.5 rounded border border-slate-200">
+                <p class="text-[10px] uppercase text-slate-500">Termo de Ciência do Candidato</p>
+                <p class="mt-1 font-semibold ${d.candidateSigned ? 'text-emerald-700' : 'text-rose-600'}">
+                  ${d.candidateSigned ? '✓ Assinado pelo candidato' : '✗ Campo em branco / não assinado'}
+                </p>
+              </div>
+            </div>
+          </div>`;
+      } else if (report.sourceType === 'text') {
+        body.innerHTML = `<pre class="bg-white p-4 rounded-xl border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap font-mono">${escapeHtml(report.rawText)}</pre>`;
+      } else if (report.previewUrl && report.mimeType && report.mimeType.startsWith('image/')) {
+        body.innerHTML = `<img src="${report.previewUrl}" alt="${escapeHtml(report.fileName)}" class="max-w-full mx-auto rounded-xl border border-slate-200 shadow-sm" />`;
+      } else {
+        body.innerHTML = `<div class="p-8 text-center text-sm text-slate-600 bg-white rounded-xl border border-slate-200">Arquivo PDF enviado (<strong>${escapeHtml(report.fileName)}</strong>). A análise foi processada diretamente pela IA.</div>`;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // =========================================================================
+    // AÇÕES: LOTE FICTÍCIO, UPLOAD REAL, TEXTO COLADO E EXPORTAÇÃO CSV
+    // =========================================================================
+    async function loadMockBatch() {
+      if (state.isProcessing) return;
+      state.isProcessing = true;
+      document.getElementById('btnLoadMock').disabled = true;
+
+      // Remove mocks antigos para não duplicar
+      state.reports = state.reports.filter(r => r.sourceType !== 'mock');
+
+      for (let i = 0; i < MOCK_REPORTS.length; i++) {
+        const item = MOCK_REPORTS[i];
+        setProgress(true, ((i) / MOCK_REPORTS.length) * 100, `Analisando laudo ${i + 1} de ${MOCK_REPORTS.length}: ${item.candidateName}...`);
+        await new Promise(r => setTimeout(r, 600));
+        state.reports.push(item);
+        if (!state.selectedId) state.selectedId = item.id;
+        renderKPIs();
+        renderQueue();
+        renderDetail();
+      }
+
+      setProgress(true, 100, 'Lote fictício processado com sucesso!');
+      setTimeout(() => setProgress(false), 700);
+      state.selectedId = MOCK_REPORTS[0].id;
+      renderQueue();
+      renderDetail();
+      showToast('4 laudos fictícios analisados com sucesso!', 'success');
+
+      state.isProcessing = false;
+      document.getElementById('btnLoadMock').disabled = false;
+    }
+
+    async function handleFilesUpload(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0 || state.isProcessing) return;
+
+      state.isProcessing = true;
+      let successCount = 0;
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setProgress(true, (i / files.length) * 100, `Analisando com IA (${i + 1}/${files.length}): ${file.name}...`);
+        try {
+          const { base64, dataUrl } = await fileToBase64(file);
+          const analyzed = await analyzeWithGemini({
+            fileName: file.name,
+            mimeType: file.type || 'image/jpeg',
+            base64Data: base64,
+            previewUrl: dataUrl
+          });
+          state.reports.unshift(analyzed);
+          state.selectedId = analyzed.id;
+          successCount++;
+          renderKPIs();
+          renderQueue();
+          renderDetail();
+        } catch (err) {
+          showToast(`Erro ao analisar ${file.name}. Verifique a conexão ou o formato.`, 'error');
+        }
+      }
+
+      setProgress(false);
+      state.isProcessing = false;
+      if (successCount > 0) {
+        showToast(`${successCount} arquivo(s) analisado(s) pela IA!`, 'success');
+      }
+    }
+
+    async function handlePastedText() {
+      const input = document.getElementById('pastedTextInput');
+      const text = input.value.trim();
+      if (!text) {
+        showToast('Cole o texto de um laudo antes de analisar.', 'error');
+        return;
+      }
+      if (state.isProcessing) return;
+
+      closeTextModal();
+      state.isProcessing = true;
+      setProgress(true, 35, 'Analisando texto colado com IA...');
+
+      try {
+        const analyzed = await analyzeWithGemini({
+          fileName: 'laudo_texto_colado.txt',
+          rawText: text
+        });
+        state.reports.unshift(analyzed);
+        state.selectedId = analyzed.id;
+        renderKPIs();
+        renderQueue();
+        renderDetail();
+        input.value = '';
+        showToast('Texto analisado com sucesso pela IA!', 'success');
+      } catch (err) {
+        showToast('Não foi possível concluir a análise via IA. Tente novamente.', 'error');
+      } finally {
+        setProgress(false);
+        state.isProcessing = false;
+      }
+    }
+
+    function exportCSV() {
+      if (state.reports.length === 0) {
+        showToast('Carregue ou analise ao menos um laudo antes de exportar.', 'error');
+        return;
+      }
+
+      const headers = [
+        'Candidato',
+        'Status',
+        'CID',
+        'Data Emissao',
+        'Permanencia',
+        'Resumo dos Pontos de Atencao',
+        'Mensagem de Devolutiva'
+      ];
+
+      const csvEscape = (val) => {
+        const s = String(val || '').replace(/\r?\n/g, ' ').replace(/"/g, '""');
+        return `"${s}"`;
+      };
+
+      const rows = state.reports.map(r => [
+        r.candidateName,
+        r.statusLabel,
+        r.cid,
+        r.issueDate,
+        r.permanence,
+        r.attentionPoints || r.summary,
+        r.feedbackMessage
+      ].map(csvEscape).join(';'));
+
+      const csvContent = '\uFEFF' + [headers.map(csvEscape).join(';'), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `triagem_pcd_lote_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Planilha CSV exportada com sucesso!', 'success');
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    function closeTextModal() {
+      const m = document.getElementById('textModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function closeDocModal() {
+      const m = document.getElementById('docModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    document.getElementById('btnLoadMock').addEventListener('click', loadMockBatch);
+    document.getElementById('btnExportCsv').addEventListener('click', exportCSV);
+
+    document.getElementById('btnClearQueue').addEventListener('click', () => {
+      state.reports = [];
+      state.selectedId = null;
+      renderKPIs();
+      renderQueue();
+      renderDetail();
+      showToast('Fila limpa.', 'info');
+    });
+
+    // Filtros
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer';
+        });
+        btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F2942] text-white transition cursor-pointer';
+        renderQueue();
+      });
+    });
+
+    // Drag & Drop e Upload
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      handleFilesUpload(e.target.files);
+      fileInput.value = '';
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-[#1D63ED]', 'bg-blue-50/50');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-[#1D63ED]', 'bg-blue-50/50');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-[#1D63ED]', 'bg-blue-50/50');
+      handleFilesUpload(e.dataTransfer.files);
+    });
+
+    // Modais
+    document.getElementById('btnOpenTextModal').addEventListener('click', () => {
+      const m = document.getElementById('textModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+    document.getElementById('btnCloseTextModal').addEventListener('click', closeTextModal);
+    document.getElementById('btnCancelTextModal').addEventListener('click', closeTextModal);
+    document.getElementById('btnSubmitPastedText').addEventListener('click', handlePastedText);
+    document.getElementById('btnCloseDocModal').addEventListener('click', closeDocModal);
+
+    // Fechar modais ao clicar fora
+    document.getElementById('textModal').addEventListener('click', (e) => {
+      if (e.target.id === 'textModal') closeTextModal();
+    });
+    document.getElementById('docModal').addEventListener('click', (e) => {
+      if (e.target.id === 'docModal') closeDocModal();
+    });
+  </script>
+</body>
+</html>
