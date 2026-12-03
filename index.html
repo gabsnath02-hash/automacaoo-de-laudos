@@ -105,9 +105,15 @@
       </label>
 
       <!-- Barra de Progresso -->
-      <div id="progressArea" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center gap-3" role="status" aria-live="polite">
-        <div class="w-5 h-5 border-2 border-purple-700 border-t-transparent rounded-full spinner shrink-0"></div>
-        <p id="progressText" class="text-sm font-semibold text-slate-800">Analisando laudos...</p>
+      <div id="progressArea" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3" role="status" aria-live="polite">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-5 h-5 border-2 border-purple-700 border-t-transparent rounded-full spinner shrink-0"></div>
+          <p id="progressText" class="text-sm font-semibold text-slate-800 truncate">Analisando laudos...</p>
+        </div>
+        <button id="cancelProcessingBtn" type="button"
+          class="focus-ring shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">
+          Cancelar
+        </button>
       </div>
 
       <!-- Entrada de Texto Opcional -->
@@ -227,10 +233,16 @@
 
   <script>
     const STORAGE_KEY = 'triagem_pcd_gemini_key';
+    const REQUEST_TIMEOUT_MS = 30000;
+    const LIST_MODELS_TIMEOUT_MS = 10000;
+
     let records = [];
     let activeFilter = 'TODOS';
     let privacyMode = false;
     let cachedModels = null;
+    let isProcessing = false;
+    let activeAbortController = null;
+    let cancelRequested = false;
 
     const DEMO_RECORDS = [
       {
@@ -328,7 +340,7 @@
       toast.textContent = msg;
       toast.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
     }
 
     function escapeHtml(str) {
@@ -368,6 +380,36 @@
       }
     }
 
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const controller = new AbortController();
+      activeAbortController = controller;
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        return res;
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          if (cancelRequested) {
+            throw new Error('CANCELLED_BY_USER');
+          }
+          if (timedOut) {
+            throw new Error('TIMEOUT');
+          }
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        if (activeAbortController === controller) {
+          activeAbortController = null;
+        }
+      }
+    }
+
     function buildPrompt() {
       const today = new Date().toLocaleDateString('pt-BR');
       return `Você é um copiloto técnico de RH especializado em triagem de laudos médicos para vagas PcD no Brasil (Lei 13.146/2015, Decreto 3.298/1999, Lei 12.764/2012 e IN SIT/MTE 98/2012).
@@ -381,13 +423,13 @@ Os laudos podem vir em QUALQUER formato:
 
 NUNCA exija que um laudo livre ou manuscrito siga o layout do formulário caracterizador padrão. Se for laudo livre ou manuscrito, marque o critério "Assinatura do Candidato" como status "na" (não aplicável). Só cobre "Assinatura do Candidato" como obrigatória se o documento for o formulário padrão de Laudo Caracterizador.
 
-REGRAS DE TRIAGEM:
+REGRAS DE TRIAGEM (seja estritamente consistente):
 1. Qualidade e Legibilidade: verifique se imagem/PDF está nítido, sem cortes críticos e com caligrafia legível. Se ilegível, status final PENDENCIA.
 2. Validação Médica (CRM/Assinatura): obrigatório ter carimbo+CRM+assinatura física OU assinatura digital/QR Code identificável. Sem isso, PENDENCIA.
 3. CID e Enquadramento: extraia o código CID. CIDs comuns de enquadramento direto de deficiência (ex: F84, H54.4, H54.2, F90.3, F70, H90.3, amputações, paraplegias) recebem "ok". CIDs limítrofes ou que costumam ser apenas doenças sem enquadramento automático (ex: M79.7 fibromialgia, depressão/ansiedade sem descrição psicossocial robusta) devem receber "alerta" e direcionar o laudo para status final "REVISAO" (a menos que já haja erro grave de pendência).
 4. Permanência e Validade: se o documento indicar deficiência/limitação permanente (ex: visão subnormal permanente, amputação, TEA, surdez congênita), datas mais antigas são aceitas ("ok"). Se NÃO for permanente ou não estiver informado, aplique a regra padrão de 1 ano em relação a ${today}; se tiver mais de 1 ano, marque "erro" e PENDENCIA.
 5. Descrição Clínica e Limitações: verifique se há descrição dos impedimentos e limitações funcionais.
-6. Exames Complementares: em Deficiência Visual verifique se há acuidade visual (Snellen)/campo visual ou laudo oftalmológico; em Auditiva, audiograma; em Intelectual/TEA/Psicossocial, laudo especialista. Se claramente faltar um exame obrigatório, marque "alerta" ou "erro".
+6. Exames Complementares: em Deficiência Visual verifique se há menção a acuidade visual/campo visual ou laudo oftalmológico; em Auditiva, audiograma; em Intelectual/TEA/Psicossocial, laudo especialista. Se o laudo principal estiver completo e válido com CID direto, mas sem o exame complementar anexado no mesmo arquivo, sinalize como "alerta" informativo sem reprovar sozinho (mantenha APROVADO se todos os outros critérios obrigatórios estiverem "ok", ou REVISAO apenas se o CID for limítrofe).
 7. Assinatura do Candidato: obrigatória apenas no formulário padrão de Laudo Caracterizador; nos demais formatos, marque "na".
 
 Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
@@ -422,13 +464,12 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
       });
     }
 
-    // Descobre automaticamente os modelos ativos na chave de API do usuário
     async function discoverCandidateModels(apiKey) {
       if (cachedModels && cachedModels.length) return cachedModels;
       const fallbacks = ['gemini-2.5-flash', 'gemini-flash-latest'];
       try {
         const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(listUrl);
+        const res = await fetchWithTimeout(listUrl, { method: 'GET' }, LIST_MODELS_TIMEOUT_MS);
         if (!res.ok) return fallbacks;
         const data = await res.json();
         const available = (data.models || []).filter(m =>
@@ -458,12 +499,13 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         available.sort((a, b) => scoreModel(b) - scoreModel(a));
         const discovered = available
           .map(m => m.name.replace(/^models\//, ''))
-          .slice(0, 5);
+          .slice(0, 3);
 
-        const combined = [...new Set([...discovered, ...fallbacks])];
+        const combined = [...new Set([...discovered, ...fallbacks])].slice(0, 3);
         cachedModels = combined;
         return combined;
       } catch (e) {
+        if (e.message === 'CANCELLED_BY_USER') throw e;
         console.warn('Falha ao listar modelos, usando fallback:', e);
         return fallbacks;
       }
@@ -479,31 +521,56 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
       let lastError = null;
 
       for (const model of models) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts }],
-            generationConfig: {
-              temperature: 0.15,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
+        if (cancelRequested) throw new Error('CANCELLED_BY_USER');
 
-        if (response.ok) {
-          const data = await response.json();
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!rawText) throw new Error('Resposta vazia da IA.');
-          const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-          return JSON.parse(cleanJson);
-        } else {
-          const errBody = await response.json().catch(() => ({}));
-          lastError = new Error(errBody?.error?.message || `Erro HTTP ${response.status}`);
-          if (response.status === 401 || response.status === 403) {
-            throw lastError;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        try {
+          const response = await fetchWithTimeout(
+            url,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts }],
+                generationConfig: {
+                  temperature: 0,
+                  responseMimeType: 'application/json'
+                }
+              })
+            },
+            REQUEST_TIMEOUT_MS
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) throw new Error('Resposta vazia da IA.');
+            const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            return JSON.parse(cleanJson);
           }
+
+          const errBody = await response.json().catch(() => ({}));
+          const apiMsg = errBody?.error?.message || `Erro HTTP ${response.status}`;
+
+          if (response.status === 429) {
+            throw new Error('Limite temporário de requisições da chave gratuita atingido (HTTP 429). Aguarde cerca de 60 segundos e tente novamente.');
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(`Chave de API inválida ou sem permissão (${apiMsg}).`);
+          }
+          lastError = new Error(apiMsg);
+        } catch (err) {
+          if (err.message === 'CANCELLED_BY_USER') {
+            throw err;
+          }
+          if (err.message === 'TIMEOUT') {
+            lastError = new Error('Tempo limite de 30 segundos atingido sem resposta da API. Verifique sua conexão ou tente novamente em instantes.');
+            continue;
+          }
+          if (err.message.includes('HTTP 429') || err.message.includes('Chave de API inválida')) {
+            throw err;
+          }
+          lastError = err;
         }
       }
       throw lastError || new Error('Não foi possível conectar ao Gemini.');
@@ -513,55 +580,73 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
       const files = Array.from(fileList);
       if (!files.length) return;
 
+      if (isProcessing) {
+        showToast('Já existe uma análise em andamento. Aguarde ou clique em Cancelar.');
+        return;
+      }
+
       if (!getApiKey()) {
         openApiModal();
         showToast('Configure sua chave de API para analisar arquivos reais.');
         return;
       }
 
+      isProcessing = true;
+      cancelRequested = false;
       const progressArea = document.getElementById('progressArea');
       const progressText = document.getElementById('progressText');
       progressArea.classList.remove('hidden');
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        progressText.textContent = `Analisando arquivo ${i + 1} de ${files.length}: ${file.name}...`;
-        try {
-          const base64Data = await fileToBase64(file);
-          const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
-          const result = await callGeminiAPI([
-            { text: buildPrompt() },
-            { inlineData: { mimeType, data: base64Data } }
-          ]);
-          records.unshift({
-            id: 'rec-' + Date.now() + '-' + i,
-            arquivo: file.name,
-            ...result
-          });
-          renderAll();
-        } catch (err) {
-          console.error(err);
-          records.unshift({
-            id: 'err-' + Date.now() + '-' + i,
-            arquivo: file.name,
-            nome: 'Falha técnica na leitura',
-            cpf: '-',
-            cid: '-',
-            tipoDocumento: 'Erro de Conexão/API',
-            dataEmissao: '-',
-            permanente: '-',
-            status: 'ERRO',
-            resumoExecutivo: `Não foi possível concluir a chamada à API: ${err.message}`,
-            criterios: [],
-            mensagemDevolutiva: ''
-          });
-          renderAll();
+      try {
+        for (let i = 0; i < files.length; i++) {
+          if (cancelRequested) break;
+          const file = files[i];
+          progressText.textContent = `Analisando arquivo ${i + 1} de ${files.length}: ${file.name} (máx. 30s)...`;
+          try {
+            const base64Data = await fileToBase64(file);
+            const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+            const result = await callGeminiAPI([
+              { text: buildPrompt() },
+              { inlineData: { mimeType, data: base64Data } }
+            ]);
+            records.unshift({
+              id: 'rec-' + Date.now() + '-' + i,
+              arquivo: file.name,
+              ...result
+            });
+            renderAll();
+          } catch (err) {
+            if (err.message === 'CANCELLED_BY_USER') {
+              showToast('Análise cancelada.');
+              break;
+            }
+            console.error(err);
+            records.unshift({
+              id: 'err-' + Date.now() + '-' + i,
+              arquivo: file.name,
+              nome: 'Falha técnica na leitura',
+              cpf: '-',
+              cid: '-',
+              tipoDocumento: 'Erro de Conexão/API',
+              dataEmissao: '-',
+              permanente: '-',
+              status: 'ERRO',
+              resumoExecutivo: err.message,
+              criterios: [],
+              mensagemDevolutiva: ''
+            });
+            renderAll();
+          }
         }
+        if (!cancelRequested) {
+          showToast(`Processamento finalizado (${files.length} arquivo${files.length > 1 ? 's' : ''}).`);
+        }
+      } finally {
+        isProcessing = false;
+        cancelRequested = false;
+        progressArea.classList.add('hidden');
+        document.getElementById('fileInput').value = '';
       }
-
-      progressArea.classList.add('hidden');
-      document.getElementById('fileInput').value = '';
-      showToast(`Processamento finalizado (${files.length} arquivo${files.length > 1 ? 's' : ''}).`);
     }
 
     async function processRawText() {
@@ -570,16 +655,22 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         showToast('Cole o texto de um laudo primeiro.');
         return;
       }
+      if (isProcessing) {
+        showToast('Já existe uma análise em andamento.');
+        return;
+      }
       if (!getApiKey()) {
         openApiModal();
         showToast('Configure sua chave de API para analisar texto real.');
         return;
       }
 
+      isProcessing = true;
+      cancelRequested = false;
       const progressArea = document.getElementById('progressArea');
       const progressText = document.getElementById('progressText');
       progressArea.classList.remove('hidden');
-      progressText.textContent = 'Analisando texto informado...';
+      progressText.textContent = 'Analisando texto informado (máx. 30s)...';
 
       try {
         const result = await callGeminiAPI([
@@ -594,8 +685,14 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         renderAll();
         showToast('Texto analisado com sucesso!');
       } catch (err) {
-        showToast('Erro na análise: ' + err.message);
+        if (err.message === 'CANCELLED_BY_USER') {
+          showToast('Análise cancelada.');
+        } else {
+          showToast('Erro na análise: ' + err.message);
+        }
       } finally {
+        isProcessing = false;
+        cancelRequested = false;
         progressArea.classList.add('hidden');
       }
     }
@@ -757,6 +854,13 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
     document.getElementById('openApiModalBtn').addEventListener('click', openApiModal);
     document.getElementById('closeApiModalBtn').addEventListener('click', closeApiModal);
     document.getElementById('cancelApiBtn').addEventListener('click', closeApiModal);
+
+    document.getElementById('cancelProcessingBtn').addEventListener('click', () => {
+      cancelRequested = true;
+      if (activeAbortController) {
+        activeAbortController.abort();
+      }
+    });
 
     document.getElementById('apiModal').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) closeApiModal();
