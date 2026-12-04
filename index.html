@@ -27,13 +27,89 @@
     };
   </script>
   <style>
+    :root { --app-zoom: 1; }
+    html { font-size: calc(16px * var(--app-zoom)); }
     body { background-color: #FAF9F6; color: #1E1B4B; }
     .focus-ring:focus-visible { outline: 3px solid #5B21B6; outline-offset: 2px; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .spinner { animation: spin 0.9s linear infinite; }
+
+    /* Modo Alto Contraste */
+    body.high-contrast { background-color: #09090B !important; color: #FAFAFA !important; }
+    body.high-contrast header,
+    body.high-contrast main section,
+    body.high-contrast article,
+    body.high-contrast details,
+    body.high-contrast #apiModal > div {
+      background-color: #111827 !important;
+      color: #FAFAFA !important;
+      border-color: #A78BFA !important;
+    }
+    body.high-contrast p,
+    body.high-contrast span,
+    body.high-contrast h1,
+    body.high-contrast h2,
+    body.high-contrast h3,
+    body.high-contrast li,
+    body.high-contrast summary,
+    body.high-contrast label,
+    body.high-contrast strong {
+      color: #FAFAFA !important;
+    }
+    body.high-contrast .bg-slate-50,
+    body.high-contrast .bg-slate-50\/70,
+    body.high-contrast .bg-blue-50,
+    body.high-contrast .bg-purple-50,
+    body.high-contrast .bg-purple-50\/50,
+    body.high-contrast .bg-emerald-50,
+    body.high-contrast .bg-amber-50,
+    body.high-contrast .bg-rose-50,
+    body.high-contrast .bg-slate-100 {
+      background-color: #1F2937 !important;
+      border-color: #93C5FD !important;
+    }
+    body.high-contrast input,
+    body.high-contrast textarea,
+    body.high-contrast select {
+      background-color: #09090B !important;
+      color: #FAFAFA !important;
+      border-color: #FDE047 !important;
+    }
+    body.high-contrast button {
+      border: 1px solid #FDE047 !important;
+    }
+    body.high-contrast .focus-ring:focus-visible {
+      outline: 3px solid #FDE047 !important;
+      outline-offset: 2px;
+    }
   </style>
 </head>
 <body class="min-h-screen font-sans antialiased selection:bg-purple-200 selection:text-purple-950">
+
+  <!-- Barra de Acessibilidade -->
+  <div class="bg-slate-900 text-white border-b border-slate-700" role="region" aria-label="Controles de acessibilidade">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <span class="font-semibold text-slate-200">Acessibilidade:</span>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="zoomOutBtn" type="button" aria-label="Diminuir tamanho do texto"
+          class="focus-ring px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-600 transition">
+          A-
+        </button>
+        <button id="zoomResetBtn" type="button" aria-label="Restaurar tamanho padrão do texto"
+          class="focus-ring px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-white font-semibold border border-slate-600 transition">
+          <span id="zoomLevelLabel">100%</span>
+        </button>
+        <button id="zoomInBtn" type="button" aria-label="Aumentar tamanho do texto"
+          class="focus-ring px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-600 transition">
+          A+
+        </button>
+        <button id="toggleContrastBtn" type="button" aria-pressed="false"
+          class="focus-ring ml-1 px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold border border-slate-600 transition">
+          ◐ Alto Contraste
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Cabeçalho -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
@@ -49,7 +125,7 @@
               Modo Demonstração
             </span>
           </div>
-          <p class="text-sm text-slate-600">Copiloto de pré-análise de laudos médicos e enquadramento</p>
+          <p class="text-sm text-slate-600">Copiloto rápido de pré-análise de laudos médicos e enquadramento</p>
         </div>
       </div>
 
@@ -75,10 +151,10 @@
     <section aria-label="Aviso de governança e decisão humana"
       class="bg-blue-50 border border-blue-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
       <div class="text-sm text-blue-950 leading-relaxed">
-        <strong class="font-bold">Apoio à decisão humana:</strong> esta ferramenta realiza pré-triagem automática em laudos padronizados, atestados livres ou manuscritos. A validação final de enquadramento permanece sob responsabilidade da equipe técnica.
+        <strong class="font-bold">Apoio rápido à decisão humana:</strong> pré-triagem objetiva em laudos padronizados, atestados livres ou manuscritos (inclusive PDFs multipáginas). A validação final permanece com a equipe técnica.
       </div>
       <span class="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg bg-white text-blue-900 border border-blue-200">
-        Validade padrão: 1 ano (não permanentes)
+        Validade padrão: 1 ano (quando aplicável)
       </span>
     </section>
 
@@ -87,11 +163,11 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 id="upload-heading" class="text-lg font-bold text-slate-900">Analisar Laudos (Individual ou Lote)</h2>
-          <p class="text-sm text-slate-600">Aceita PDF, JPG, PNG ou WEBP. Reconhece formulário oficial, laudo livre e receituário manuscrito.</p>
+          <p class="text-sm text-slate-600">Aceita PDF (1 ou várias páginas), JPG, PNG ou WEBP. Reconhece formulário oficial, laudo livre e receituário manuscrito.</p>
         </div>
         <button id="loadDemoBtn" type="button"
           class="focus-ring inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-700 text-white hover:bg-emerald-800 transition shadow-sm">
-          <span>⚡ Carregar Lote Fictício (4 Laudos)</span>
+          <span>🎲 Sortear Lote Fictício (4 Laudos)</span>
         </button>
       </div>
 
@@ -123,7 +199,7 @@
         </summary>
         <div class="mt-3 space-y-3">
           <textarea id="rawTextInput" rows="4"
-            placeholder="Cole aqui o texto de um laudo ou atestado (ex: Paciente apresenta CID H54.2, visão subnormal bilateral permanente, CRM 52-000000...)"
+            placeholder="Cole aqui o texto de um laudo ou atestado (ex: Paciente apresenta CID H54.2, visão subnormal bilateral, CRM 52-000000...)"
             class="focus-ring w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 bg-white"></textarea>
           <button id="analyzeTextBtn" type="button"
             class="focus-ring px-4 py-2 rounded-lg text-sm font-bold bg-blue-700 text-white hover:bg-blue-800 transition">
@@ -180,7 +256,7 @@
     <section id="resultsContainer" aria-live="polite" class="space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-600">
         <p class="text-base font-semibold text-slate-800">Nenhum laudo analisado ainda.</p>
-        <p class="text-sm mt-1">Clique em <strong>"Carregar Lote Fictício (4 Laudos)"</strong> para testar agora ou configure sua chave de API para subir arquivos reais.</p>
+        <p class="text-sm mt-1">Clique em <strong>"Sortear Lote Fictício (4 Laudos)"</strong> para gerar cenários variados ou configure sua chave de API para subir arquivos reais.</p>
       </div>
     </section>
   </main>
@@ -243,6 +319,8 @@
   <script>
     const STORAGE_KEY = 'triagem_pcd_gemini_key';
     const MODEL_PREF_KEY = 'triagem_pcd_model_pref';
+    const ZOOM_KEY = 'triagem_pcd_zoom';
+    const CONTRAST_KEY = 'triagem_pcd_contrast';
     const REQUEST_TIMEOUT_MS = 30000;
     const LIST_MODELS_TIMEOUT_MS = 10000;
 
@@ -253,11 +331,13 @@
     let isProcessing = false;
     let activeAbortController = null;
     let cancelRequested = false;
+    let lastBatchSignature = '';
+    let currentZoom = parseFloat(localStorage.getItem(ZOOM_KEY)) || 1.0;
 
-    const DEMO_RECORDS = [
+    const DEMO_POOL = [
       {
-        id: 'demo-1',
-        arquivo: 'laudo_caracterizador_camila.pdf',
+        id: 'pool-1',
+        arquivo: 'laudo_caracterizador_camila_rocha.pdf',
         nome: 'Camila Ferreira Rocha',
         cpf: '123.456.789-01',
         cid: 'H54.2',
@@ -265,21 +345,21 @@
         dataEmissao: '14/08/2025',
         permanente: 'Sim (permanente)',
         status: 'APROVADO',
-        resumoExecutivo: 'Documentação completa e legível. Deficiência visual (baixa visão bilateral permanente) com carimbo/CRM, assinatura da candidata e exame oftalmológico anexo.',
+        resumoExecutivo: 'Laudo completo: CID H54.2 (visão subnormal), CRM/assinatura, exame oftalmológico e assinatura da candidata.',
         criterios: [
-          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Documento digital nítido e sem cortes.' },
-          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Carimbo com CRM ativo e assinatura médica presentes.' },
-          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID H54.2 de enquadramento direto (Deficiência Visual).' },
-          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Condição permanente declarada; data compatível.' },
-          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Impedimentos e limitações funcionais devidamente descritos.' },
-          { nome: 'Exames Complementares', status: 'ok', detalhe: 'Laudo oftalmológico com acuidade visual anexado.' },
-          { nome: 'Assinatura do Candidato', status: 'ok', detalhe: 'Termo de ciência assinado no rodapé.' }
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Documento nítido e sem cortes.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Carimbo com CRM e assinatura médica.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID H54.2 (Deficiência Visual).' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Condição permanente declarada; data válida.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Limitações visuais descritas.' },
+          { nome: 'Exames Complementares', status: 'ok', detalhe: 'Acuidade visual anexada.' },
+          { nome: 'Assinatura do Candidato', status: 'ok', detalhe: 'Assinado no rodapé.' }
         ],
         mensagemDevolutiva: ''
       },
       {
-        id: 'demo-2',
-        arquivo: 'atestado_fibromialgia_lucas.jpg',
+        id: 'pool-2',
+        arquivo: 'atestado_fibromialgia_lucas_mendes.jpg',
         nome: 'Lucas Mendes Oliveira',
         cpf: '234.567.890-12',
         cid: 'M79.7',
@@ -287,21 +367,21 @@
         dataEmissao: '10/10/2026',
         permanente: 'Não informado',
         status: 'REVISAO',
-        resumoExecutivo: 'Atestado médico legível com QR Code válido, porém CID M79.7 (Fibromialgia) exige avaliação humana detalhada sobre limitações funcionais e enquadramento legal.',
+        resumoExecutivo: 'Validado com QR Code e data recente, mas CID M79.7 (Fibromialgia) requer análise humana das limitações funcionais.',
         criterios: [
-          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Foto bem enquadrada e texto totalmente legível.' },
-          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Assinatura digital com QR Code identificável.' },
-          { nome: 'CID e Enquadramento', status: 'alerta', detalhe: 'CID M79.7 é limítrofe (doença vs. deficiência); requer análise técnica do descritivo.' },
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Imagem legível.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Assinatura digital com QR Code.' },
+          { nome: 'CID e Enquadramento', status: 'alerta', detalhe: 'CID M79.7 limítrofe; requer avaliação técnica.' },
           { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Emitido há menos de 1 ano.' },
-          { nome: 'Descrição Clínica e Limitações', status: 'alerta', detalhe: 'Cita diagnóstico, mas detalha pouco as restrições na rotina de trabalho.' },
-          { nome: 'Exames Complementares', status: 'na', detalhe: 'Não aplicável obrigatoriamente neste formato inicial.' },
-          { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (atestado livre, não é formulário caracterizador padrão).' }
+          { nome: 'Descrição Clínica e Limitações', status: 'alerta', detalhe: 'Descreve pouco as restrições no trabalho.' },
+          { nome: 'Exames Complementares', status: 'na', detalhe: 'N/A neste formato.' },
+          { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (atestado livre).' }
         ],
-        mensagemDevolutiva: 'Olá! Recebemos o seu laudo médico. Para seguirmos com a análise de enquadramento, precisamos que o médico complemente o documento descrevendo detalhadamente as limitações funcionais nas atividades diárias e de trabalho, além de informar se as limitações possuem caráter permanente.'
+        mensagemDevolutiva: 'Olá! Recebemos seu laudo. Para seguirmos com a análise, precisamos que o médico complemente o documento detalhando suas limitações funcionais nas atividades diárias e de trabalho.'
       },
       {
-        id: 'demo-3',
-        arquivo: 'laudo_auditivo_rafael.pdf',
+        id: 'pool-3',
+        arquivo: 'laudo_auditivo_rafael_lima.pdf',
         nome: 'Rafael Souza Lima',
         cpf: '345.678.901-23',
         cid: 'H90.3',
@@ -309,41 +389,227 @@
         dataEmissao: '22/09/2026',
         permanente: 'Sim (permanente)',
         status: 'PENDENCIA',
-        resumoExecutivo: 'Faltam itens obrigatórios do formulário padrão: exame de audiometria não foi anexado e o campo de assinatura do candidato está em branco.',
+        resumoExecutivo: 'Faltam 2 itens do formulário padrão: exame de audiometria anexo e assinatura do candidato no rodapé.',
         criterios: [
           { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'PDF legível.' },
-          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Carimbo, CRM e assinatura do especialista presentes.' },
-          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID H90.3 compatível com Deficiência Auditiva.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'CRM e assinatura médica presentes.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID H90.3 (Deficiência Auditiva).' },
           { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Data recente e condição permanente.' },
           { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Campos descritivos preenchidos.' },
-          { nome: 'Exames Complementares', status: 'erro', detalhe: 'Audiograma obrigatório ausente no arquivo.' },
-          { nome: 'Assinatura do Candidato', status: 'erro', detalhe: 'Campo de ciência e autorização no rodapé sem assinatura.' }
+          { nome: 'Exames Complementares', status: 'erro', detalhe: 'Audiograma ausente.' },
+          { nome: 'Assinatura do Candidato', status: 'erro', detalhe: 'Rodapé sem assinatura do candidato.' }
         ],
-        mensagemDevolutiva: 'Olá! Recebemos o seu Laudo Caracterizador, mas identificamos duas pendências para concluir a validação: 1) É necessário anexar o exame de audiometria (audiograma); 2) O campo de assinatura do candidato no rodapé do laudo precisa estar assinado. Assim que puder reenviar completo, seguimos com o seu processo!'
+        mensagemDevolutiva: 'Olá! Identificamos duas pendências no seu Laudo Caracterizador: 1) anexar o exame de audiometria; 2) assinar o campo do candidato no rodapé. Assim que reenviar, seguimos com o processo!'
       },
       {
-        id: 'demo-4',
-        arquivo: 'foto_receituario_manuscrito.jpg',
+        id: 'pool-4',
+        arquivo: 'foto_receituario_mariana_costa.jpg',
         nome: 'Mariana Alves Costa',
-        cpf: 'Não consta no documento',
+        cpf: 'Não consta',
         cid: 'Ilegível',
         tipoDocumento: 'Manuscrito',
         dataEmissao: '05/03/2023',
         permanente: 'Não informado',
         status: 'PENDENCIA',
-        resumoExecutivo: 'Foto tremida dificulta a leitura do CID e da caligrafia médica. Além disso, a data visível tem mais de 1 ano sem indicação de deficiência permanente.',
+        resumoExecutivo: 'Foto desfocada (CID ilegível) e emissão superior a 1 ano sem contexto atualizado.',
         criterios: [
-          { nome: 'Qualidade e Legibilidade', status: 'erro', detalhe: 'Imagem borrada e com reflexo sobre o código CID.' },
-          { nome: 'Validação Médica (CRM/Assinatura)', status: 'alerta', detalhe: 'Carimbo parcialmente cortado na borda inferior.' },
-          { nome: 'CID e Enquadramento', status: 'erro', detalhe: 'Não foi possível confirmar o código CID com segurança.' },
-          { nome: 'Permanência e Validade', status: 'erro', detalhe: 'Emissão superior a 1 ano sem declaração de caráter permanente.' },
-          { nome: 'Descrição Clínica e Limitações', status: 'erro', detalhe: 'Texto manuscrito parcialmente ilegível.' },
-          { nome: 'Exames Complementares', status: 'na', detalhe: 'Aguardando documento legível para verificar necessidade.' },
+          { nome: 'Qualidade e Legibilidade', status: 'erro', detalhe: 'Foto borrada sobre o CID.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'alerta', detalhe: 'Carimbo parcialmente cortado.' },
+          { nome: 'CID e Enquadramento', status: 'erro', detalhe: 'Código CID ilegível.' },
+          { nome: 'Permanência e Validade', status: 'erro', detalhe: 'Data superior a 1 ano.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'erro', detalhe: 'Manuscrito parcialmente ilegível.' },
+          { nome: 'Exames Complementares', status: 'na', detalhe: 'Aguardando documento legível.' },
           { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (receituário livre).' }
         ],
-        mensagemDevolutiva: 'Olá! Não conseguimos validar a imagem enviada porque a foto ficou desfocada (impedindo a leitura do CID e do carimbo médico) e a data do documento ultrapassa 1 ano sem indicação de condição permanente. Por favor, envie uma foto mais nítida ou um laudo atualizado contendo CID, descrição das limitações, data e carimbo/CRM legível.'
+        mensagemDevolutiva: 'Olá! Não conseguimos validar a foto enviada porque está desfocada (impedindo ler o CID) e tem mais de 1 ano. Por favor, envie uma imagem nítida ou laudo atualizado com CID, limitações, data e CRM legível.'
+      },
+      {
+        id: 'pool-5',
+        arquivo: 'laudo_tea_gabriel_santos.pdf',
+        nome: 'Gabriel Henrique Santos',
+        cpf: '456.789.012-34',
+        cid: 'F84.0',
+        tipoDocumento: 'Laudo / Atestado Livre',
+        dataEmissao: '18/07/2026',
+        permanente: 'Não informado',
+        status: 'APROVADO',
+        resumoExecutivo: 'Laudo neurológico válido: CID F84.0 (TEA), assinatura digital, barreiras descritas e relatório neuropsicológico.',
+        criterios: [
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'PDF nativo nítido.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Assinatura ICP-Brasil e CRM.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID F84.0 (TEA).' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Emitido há menos de 1 ano.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Barreiras sensoriais e sociais descritas.' },
+          { nome: 'Exames Complementares', status: 'ok', detalhe: 'Relatório neuropsicológico anexo.' },
+          { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (laudo livre).' }
+        ],
+        mensagemDevolutiva: ''
+      },
+      {
+        id: 'pool-6',
+        arquivo: 'laudo_ortopedico_adquirido_fernanda_dias.pdf',
+        nome: 'Fernanda Cristina Dias',
+        cpf: '567.890.123-45',
+        cid: 'G82.1',
+        tipoDocumento: 'Laudo Caracterizador Padrão',
+        dataEmissao: '03/11/2026',
+        permanente: 'Não declarada permanente',
+        status: 'APROVADO',
+        resumoExecutivo: 'Deficiência física adquirida válida: CID G82.1, formulário padrão assinado, CRM ativo e ressonância anexa.',
+        criterios: [
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Boa resolução.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'Carimbo CRM e assinatura.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID G82.1 (Deficiência Física).' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Menos de 1 ano; termo "permanente" não obrigatório.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Limitação motora e uso de órtese descritos.' },
+          { nome: 'Exames Complementares', status: 'ok', detalhe: 'Ressonância magnética anexa.' },
+          { nome: 'Assinatura do Candidato', status: 'ok', detalhe: 'Assinado no rodapé.' }
+        ],
+        mensagemDevolutiva: ''
+      },
+      {
+        id: 'pool-7',
+        arquivo: 'atestado_psicossocial_thiago_almeida.pdf',
+        nome: 'Thiago Ribeiro Almeida',
+        cpf: '678.901.234-56',
+        cid: 'F31.9',
+        tipoDocumento: 'Laudo / Atestado Livre',
+        dataEmissao: '29/09/2026',
+        permanente: 'Não informado',
+        status: 'REVISAO',
+        resumoExecutivo: 'Laudo psiquiátrico assinado e recente, mas CID F31.9 pede revisão humana sobre impacto funcional no trabalho.',
+        criterios: [
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Texto legível.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'CRM e QR Code válidos.' },
+          { nome: 'CID e Enquadramento', status: 'alerta', detalhe: 'CID F31.9 requer análise de barreiras psicossociais.' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Dentro do prazo de 1 ano.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'alerta', detalhe: 'Cita medicação, falta detalhar restrições laborais.' },
+          { nome: 'Exames Complementares', status: 'na', detalhe: 'N/A neste formato.' },
+          { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (atestado livre).' }
+        ],
+        mensagemDevolutiva: 'Olá! Recebemos seu laudo. Para concluir a análise, pedimos que o especialista complemente o texto descrevendo as limitações funcionais nas atividades diárias e profissionais.'
+      },
+      {
+        id: 'pool-8',
+        arquivo: 'historico_multipaginas_beatriz_nunes.pdf',
+        nome: 'Beatriz Cardoso Nunes',
+        cpf: '789.012.345-67',
+        cid: 'H90.5',
+        tipoDocumento: 'Laudo / Atestado Livre',
+        dataEmissao: '12/11/2026 (pág. 4)',
+        permanente: 'Não informado',
+        status: 'APROVADO',
+        resumoExecutivo: 'PDF de 5 páginas avaliado: laudo mais recente (pág. 4, 12/11/2026) válido com CID H90.5, CRM e audiometria.',
+        criterios: [
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Todas as 5 páginas legíveis.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'CRM e assinatura no laudo atual.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID H90.5 (Deficiência Auditiva).' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Documento mais recente de 12/11/2026 válido.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Limitações auditivas descritas.' },
+          { nome: 'Exames Complementares', status: 'ok', detalhe: 'Audiometria anexa no PDF.' },
+          { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (laudo livre).' }
+        ],
+        mensagemDevolutiva: ''
+      },
+      {
+        id: 'pool-9',
+        arquivo: 'atestado_sem_carimbo_diego_martins.jpg',
+        nome: 'Diego Barbosa Martins',
+        cpf: '890.123.456-78',
+        cid: 'S88.1',
+        tipoDocumento: 'Laudo / Atestado Livre',
+        dataEmissao: '02/10/2026',
+        permanente: 'Sim (permanente)',
+        status: 'PENDENCIA',
+        resumoExecutivo: 'CID S88.1 claro, porém documento está sem carimbo, CRM e assinatura do médico.',
+        criterios: [
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'Imagem legível.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'erro', detalhe: 'Sem carimbo, CRM ou assinatura médica.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID S88.1 (enquadramento direto).' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Data recente.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Condição descrita.' },
+          { nome: 'Exames Complementares', status: 'na', detalhe: 'Não necessário.' },
+          { nome: 'Assinatura do Candidato', status: 'na', detalhe: 'N/A (atestado livre).' }
+        ],
+        mensagemDevolutiva: 'Olá! Seu laudo veio sem carimbo, CRM e assinatura do médico. Por favor, reenvie o documento assinado e carimbado (ou com assinatura digital) para seguirmos!'
+      },
+      {
+        id: 'pool-10',
+        arquivo: 'laudo_monocular_juliana_pires.pdf',
+        nome: 'Juliana Moreira Pires',
+        cpf: '901.234.567-89',
+        cid: 'H54.4',
+        tipoDocumento: 'Laudo Caracterizador Padrão',
+        dataEmissao: '19/08/2026',
+        permanente: 'Não informado',
+        status: 'APROVADO',
+        resumoExecutivo: 'Visão monocular válida: CID H54.4, formulário padrão completo com CRM, acuidade visual e assinatura da candidata.',
+        criterios: [
+          { nome: 'Qualidade e Legibilidade', status: 'ok', detalhe: 'PDF limpo.' },
+          { nome: 'Validação Médica (CRM/Assinatura)', status: 'ok', detalhe: 'CRM e assinatura presentes.' },
+          { nome: 'CID e Enquadramento', status: 'ok', detalhe: 'CID H54.4 (Visão Monocular).' },
+          { nome: 'Permanência e Validade', status: 'ok', detalhe: 'Emitido há menos de 1 ano.' },
+          { nome: 'Descrição Clínica e Limitações', status: 'ok', detalhe: 'Perda visual unilateral descrita.' },
+          { nome: 'Exames Complementares', status: 'ok', detalhe: 'Acuidade visual anexa.' },
+          { nome: 'Assinatura do Candidato', status: 'ok', detalhe: 'Assinado no rodapé.' }
+        ],
+        mensagemDevolutiva: ''
       }
     ];
+
+    function applyAccessibilitySettings() {
+      currentZoom = Math.min(1.3, Math.max(0.85, Number(currentZoom.toFixed(2))));
+      document.documentElement.style.setProperty('--app-zoom', String(currentZoom));
+      document.getElementById('zoomLevelLabel').textContent = Math.round(currentZoom * 100) + '%';
+      localStorage.setItem(ZOOM_KEY, String(currentZoom));
+
+      const highContrast = localStorage.getItem(CONTRAST_KEY) === 'true';
+      document.body.classList.toggle('high-contrast', highContrast);
+      const contrastBtn = document.getElementById('toggleContrastBtn');
+      contrastBtn.setAttribute('aria-pressed', String(highContrast));
+      contrastBtn.textContent = highContrast ? '◑ Contraste Normal' : '◐ Alto Contraste';
+    }
+
+    function pickRandomDemoBatch(count = 4) {
+      const buckets = {
+        APROVADO: DEMO_POOL.filter(i => i.status === 'APROVADO'),
+        REVISAO: DEMO_POOL.filter(i => i.status === 'REVISAO'),
+        PENDENCIA: DEMO_POOL.filter(i => i.status === 'PENDENCIA')
+      };
+
+      const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+
+      let chosen = [];
+      let sig = '';
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const a = shuffle(buckets.APROVADO);
+        const r = shuffle(buckets.REVISAO);
+        const p = shuffle(buckets.PENDENCIA);
+
+        const picked = [a[0], r[0], p[0]].filter(Boolean);
+        const remaining = shuffle(DEMO_POOL.filter(item => !picked.some(x => x.id === item.id)));
+        while (picked.length < count && remaining.length) {
+          picked.push(remaining.shift());
+        }
+        const finalBatch = shuffle(picked);
+        sig = finalBatch.map(x => x.id).sort().join(',');
+        chosen = finalBatch;
+        if (sig !== lastBatchSignature) break;
+      }
+
+      lastBatchSignature = sig;
+      return chosen.map((item, idx) => ({
+        ...item,
+        id: 'demo-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6)
+      }));
+    }
 
     function sleep(ms) {
       return new Promise(resolve => setTimeout(resolve, ms));
@@ -373,6 +639,14 @@
     function maskCpf(cpf) {
       if (!privacyMode || !cpf) return cpf || 'Não informado';
       return '***.***.***-**';
+    }
+
+    function maskFilename(filename, index = 0) {
+      if (!privacyMode || !filename) return filename || 'arquivo';
+      const dotIdx = filename.lastIndexOf('.');
+      const ext = dotIdx > 0 ? filename.slice(dotIdx).toLowerCase() : '';
+      const num = String(index + 1).padStart(2, '0');
+      return `documento_oculto_${num}${ext}`;
     }
 
     function getApiKey() {
@@ -430,46 +704,47 @@
 
     function buildPrompt() {
       const today = new Date().toLocaleDateString('pt-BR');
-      return `Você é um copiloto técnico de RH especializado em triagem de laudos médicos para vagas PcD no Brasil (Lei 13.146/2015, Decreto 3.298/1999, Lei 12.764/2012 e IN SIT/MTE 98/2012).
-Data de referência de hoje: ${today}.
+      return `Você é um copiloto técnico de RH para triagem RÁPIDA de laudos médicos PcD no Brasil (Lei 13.146/2015, Decreto 3.298/1999, Lei 12.764/2012 e IN SIT/MTE 98/2012).
+Data de referência: ${today}.
 
-IMPORTANTE SOBRE FORMATOS:
-Os laudos podem vir em QUALQUER formato:
-1. "Laudo Caracterizador de Deficiência" (formulário oficial padronizado com campo de ciência/assinatura do candidato no rodapé).
-2. "Laudo / Atestado Livre" (documento digitado comum em papel timbrado de clínica/hospital).
-3. "Manuscrito" (receituário ou folha escrita à mão pelo médico com carimbo/assinatura).
+ESTILO DE RESPOSTA — ULTRAOBJETIVO E RÁPIDO (PRIORIDADE MÁXIMA):
+A analista precisa bater o olho e decidir em segundos.
+- "resumoExecutivo": máximo de 1 frase curta e direta (até 140 caracteres), indo direto ao ponto (ex: "Aprovado: CID H54.2, CRM válido, exame e assinatura ok." ou "Pendência: falta audiograma e assinatura do candidato no rodapé.").
+- Cada "detalhe" nos 7 critérios: frase telegráfica de 3 a 8 palavras (ex: "CRM e assinatura ok.", "Audiograma ausente.", "Emitido há menos de 1 ano.").
+- "mensagemDevolutiva": curta, educada e objetiva (máximo 2 frases curtas), sem rodeios.
 
-NUNCA exija que um laudo livre ou manuscrito siga o layout do formulário caracterizador padrão. Se for laudo livre ou manuscrito, marque o critério "Assinatura do Candidato" como status "na" (não aplicável). Só cobre "Assinatura do Candidato" como obrigatória se o documento for o formulário padrão de Laudo Caracterizador.
+REGRAS DE TRIAGEM:
+1. Formatos aceitos: "Laudo Caracterizador Padrão" (exige assinatura do candidato no rodapé), "Laudo / Atestado Livre" ou "Manuscrito" (nos dois últimos, "Assinatura do Candidato" é "na").
+2. PDF multipáginas: leia todas as páginas, use o documento mais recente e cite a página/data de forma curta.
+3. Critérios:
+   - Qualidade e Legibilidade: nítido e legível; se ilegível, PENDENCIA.
+   - Validação Médica (CRM/Assinatura): carimbo+CRM+assinatura ou assinatura digital/QR Code; sem isso, PENDENCIA.
+   - CID e Enquadramento: CIDs de enquadramento direto -> "ok". CIDs limítrofes (ex: M79.7 fibromialgia, transtornos psicossociais sem descrição funcional robusta) -> "alerta" e status "REVISAO".
+   - Permanência e Validade (NÃO excludente): ausência do termo "permanente" NUNCA reprova. Se permanente, aceita datas antigas ("ok"). Se não informado, até 1 ano de ${today} é "ok"; mais de 1 ano sem indicação de permanência -> "erro" e PENDENCIA.
+   - Descrição Clínica e Limitações: impedimentos/limitações descritos.
+   - Exames Complementares: acuidade visual, audiograma ou relatório especialista; se faltar no laudo livre com CID direto, marque "alerta" sem reprovar sozinho.
+   - Assinatura do Candidato: obrigatória só no Laudo Caracterizador Padrão; nos demais, "na".
 
-REGRAS DE TRIAGEM (seja estritamente consistente):
-1. Qualidade e Legibilidade: verifique se imagem/PDF está nítido, sem cortes críticos e com caligrafia legível. Se ilegível, status final PENDENCIA.
-2. Validação Médica (CRM/Assinatura): obrigatório ter carimbo+CRM+assinatura física OU assinatura digital/QR Code identificável. Sem isso, PENDENCIA.
-3. CID e Enquadramento: extraia o código CID. CIDs comuns de enquadramento direto de deficiência (ex: F84, H54.4, H54.2, F90.3, F70, H90.3, amputações, paraplegias) recebem "ok". CIDs limítrofes ou que costumam ser apenas doenças sem enquadramento automático (ex: M79.7 fibromialgia, depressão/ansiedade sem descrição psicossocial robusta) devem receber "alerta" e direcionar o laudo para status final "REVISAO" (a menos que já haja erro grave de pendência).
-4. Permanência e Validade: se o documento indicar deficiência/limitação permanente (ex: visão subnormal permanente, amputação, TEA, surdez congênita), datas mais antigas são aceitas ("ok"). Se NÃO for permanente ou não estiver informado, aplique a regra padrão de 1 ano em relação a ${today}; se tiver mais de 1 ano, marque "erro" e PENDENCIA.
-5. Descrição Clínica e Limitações: verifique se há descrição dos impedimentos e limitações funcionais.
-6. Exames Complementares: em Deficiência Visual verifique se há menção a acuidade visual/campo visual ou laudo oftalmológico; em Auditiva, audiograma; em Intelectual/TEA/Psicossocial, laudo especialista. Se o laudo principal estiver completo e válido com CID direto, mas sem o exame complementar anexado no mesmo arquivo, sinalize como "alerta" informativo sem reprovar sozinho (mantenha APROVADO se todos os outros critérios obrigatórios estiverem "ok", ou REVISAO apenas se o CID for limítrofe).
-7. Assinatura do Candidato: obrigatória apenas no formulário padrão de Laudo Caracterizador; nos demais formatos, marque "na".
-
-Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
+Responda EXCLUSIVAMENTE com JSON válido neste esquema:
 {
-  "nome": "Nome completo do paciente ou 'Não informado'",
+  "nome": "Nome completo ou 'Não informado'",
   "cpf": "CPF ou 'Não consta'",
-  "cid": "Código CID encontrado ou 'Não identificado'",
+  "cid": "CID ou 'Não identificado'",
   "tipoDocumento": "Laudo Caracterizador Padrão" | "Laudo / Atestado Livre" | "Manuscrito",
   "dataEmissao": "DD/MM/AAAA ou 'Não informada'",
-  "permanente": "Sim (permanente)" | "Não" | "Não informado",
+  "permanente": "Sim (permanente)" | "Não informado" | "Não declarada permanente",
   "status": "APROVADO" | "REVISAO" | "PENDENCIA",
-  "resumoExecutivo": "Resumo objetivo em até 2 frases explicando a decisão.",
+  "resumoExecutivo": "1 frase curta e direta (até 140 caracteres).",
   "criterios": [
-    { "nome": "Qualidade e Legibilidade", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." },
-    { "nome": "Validação Médica (CRM/Assinatura)", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." },
-    { "nome": "CID e Enquadramento", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." },
-    { "nome": "Permanência e Validade", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." },
-    { "nome": "Descrição Clínica e Limitações", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." },
-    { "nome": "Exames Complementares", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." },
-    { "nome": "Assinatura do Candidato", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "..." }
+    { "nome": "Qualidade e Legibilidade", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" },
+    { "nome": "Validação Médica (CRM/Assinatura)", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" },
+    { "nome": "CID e Enquadramento", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" },
+    { "nome": "Permanência e Validade", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" },
+    { "nome": "Descrição Clínica e Limitações", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" },
+    { "nome": "Exames Complementares", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" },
+    { "nome": "Assinatura do Candidato", "status": "ok" | "alerta" | "erro" | "na", "detalhe": "3 a 8 palavras" }
   ],
-  "mensagemDevolutiva": "Se status for PENDENCIA ou REVISAO, escreva uma mensagem educada e clara para enviar ao candidato explicando exatamente o que ajustar/reenviar. Se APROVADO, deixe string vazia."
+  "mensagemDevolutiva": "Se PENDENCIA ou REVISAO, mensagem curta e educada (máx. 2 frases) dizendo o que falta. Se APROVADO, string vazia."
 }`;
     }
 
@@ -588,6 +863,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
                   contents: [{ role: 'user', parts }],
                   generationConfig: {
                     temperature: 0,
+                    maxOutputTokens: 900,
                     responseMimeType: 'application/json'
                   }
                 })
@@ -672,7 +948,8 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         for (let i = 0; i < files.length; i++) {
           if (cancelRequested) break;
           const file = files[i];
-          const prefix = `Arquivo ${i + 1}/${files.length} (${file.name}): `;
+          const displayFileName = privacyMode ? maskFilename(file.name, i) : file.name;
+          const prefix = `Arquivo ${i + 1}/${files.length} (${displayFileName}): `;
           progressText.textContent = prefix + 'preparando envio...';
           try {
             const base64Data = await fileToBase64(file);
@@ -806,7 +1083,8 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
 
       const filtered = records.filter(rec => {
         const matchesFilter = activeFilter === 'TODOS' || rec.status === activeFilter;
-        const haystack = `${rec.nome} ${rec.cid} ${rec.arquivo} ${rec.tipoDocumento}`.toLowerCase();
+        const searchableFile = privacyMode ? '' : rec.arquivo;
+        const haystack = `${rec.nome} ${rec.cid} ${searchableFile} ${rec.tipoDocumento}`.toLowerCase();
         const matchesQuery = !query || haystack.includes(query);
         return matchesFilter && matchesQuery;
       });
@@ -815,16 +1093,27 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-600">
             <p class="text-base font-semibold text-slate-800">${records.length ? 'Nenhum laudo encontrado com esse filtro.' : 'Nenhum laudo analisado ainda.'}</p>
-            <p class="text-sm mt-1">${records.length ? 'Limpe a busca ou selecione "Todos".' : 'Clique em "Carregar Lote Fictício (4 Laudos)" ou suba seus arquivos acima.'}</p>
+            <p class="text-sm mt-1">${records.length ? 'Limpe a busca ou selecione "Todos".' : 'Clique em "Sortear Lote Fictício (4 Laudos)" ou suba seus arquivos acima.'}</p>
           </div>`;
         return;
       }
 
-      container.innerHTML = filtered.map(rec => {
+      container.innerHTML = filtered.map((rec, idx) => {
         const badge = getStatusBadge(rec.status);
+        const visibleFilename = maskFilename(rec.arquivo, idx);
+        const alertasPendencias = (rec.criterios || []).filter(c => c.status === 'erro' || c.status === 'alerta');
+        const pillsHtml = alertasPendencias.length
+          ? `<div class="flex flex-wrap gap-1.5">${alertasPendencias.map(c => {
+              const pillStyle = c.status === 'erro'
+                ? 'bg-rose-50 text-rose-900 border-rose-200'
+                : 'bg-amber-50 text-amber-900 border-amber-200';
+              return `<span class="text-xs font-semibold px-2.5 py-1 rounded-md border ${pillStyle}">${escapeHtml(c.nome)}: ${escapeHtml(c.detalhe)}</span>`;
+            }).join('')}</div>`
+          : '';
+
         const criteriosHtml = (rec.criterios || []).map(c => `
-          <li class="flex items-start gap-2.5 text-sm py-1.5 border-b border-slate-100 last:border-0">
-            <span class="w-5 text-center shrink-0 mt-0.5">${getCriterionIcon(c.status)}</span>
+          <li class="flex items-start gap-2 text-sm py-1 border-b border-slate-100 last:border-0">
+            <span class="w-4 text-center shrink-0 mt-0.5">${getCriterionIcon(c.status)}</span>
             <div>
               <span class="font-bold text-slate-900">${escapeHtml(c.nome)}:</span>
               <span class="text-slate-700">${escapeHtml(c.detalhe)}</span>
@@ -833,50 +1122,51 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         `).join('');
 
         const devolutivaHtml = rec.mensagemDevolutiva ? `
-          <div class="mt-4 bg-purple-50 border border-purple-200 rounded-xl p-4 space-y-2">
+          <div class="bg-purple-50 border border-purple-200 rounded-xl p-3.5 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold uppercase tracking-wider text-purple-900">Sugestão de Devolutiva ao Candidato</span>
+              <span class="text-xs font-extrabold uppercase tracking-wider text-purple-900">Devolutiva Rápida ao Candidato</span>
               <button type="button" onclick="copyFeedback('${rec.id}')"
-                class="focus-ring text-xs font-bold px-3 py-1.5 rounded-lg bg-purple-700 text-white hover:bg-purple-800 transition">
-                Copiar Mensagem
+                class="focus-ring text-xs font-bold px-3 py-1 rounded-lg bg-purple-700 text-white hover:bg-purple-800 transition">
+                Copiar
               </button>
             </div>
-            <p class="text-sm text-slate-800 leading-relaxed">${escapeHtml(rec.mensagemDevolutiva)}</p>
+            <p class="text-sm text-slate-800 leading-snug">${escapeHtml(rec.mensagemDevolutiva)}</p>
           </div>
         ` : '';
 
         return `
-          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div class="space-y-1">
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold px-3 py-1 rounded-full border ${badge.classes}">${badge.label}</span>
                   <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200">${escapeHtml(rec.tipoDocumento || 'Laudo')}</span>
-                  <span class="text-xs text-slate-500 font-medium">${escapeHtml(rec.arquivo)}</span>
+                  <span class="text-xs text-slate-500 font-medium">${escapeHtml(visibleFilename)}</span>
                 </div>
-                <h3 class="text-lg font-extrabold text-slate-900 pt-1">${escapeHtml(maskName(rec.nome))}</h3>
+                <h3 class="text-base font-extrabold text-slate-900 pt-1.5">${escapeHtml(maskName(rec.nome))}</h3>
               </div>
 
-              <div class="flex flex-wrap gap-2 text-xs font-semibold">
-                <span class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-950 border border-blue-200">CID: <strong>${escapeHtml(rec.cid)}</strong></span>
-                <span class="px-3 py-1.5 rounded-lg bg-slate-50 text-slate-800 border border-slate-200">Data: <strong>${escapeHtml(rec.dataEmissao)}</strong></span>
-                <span class="px-3 py-1.5 rounded-lg bg-slate-50 text-slate-800 border border-slate-200">Permanente: <strong>${escapeHtml(rec.permanente)}</strong></span>
-                <span class="px-3 py-1.5 rounded-lg bg-slate-50 text-slate-800 border border-slate-200">CPF: <strong>${escapeHtml(maskCpf(rec.cpf))}</strong></span>
+              <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-950 border border-blue-200">CID: <strong>${escapeHtml(rec.cid)}</strong></span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-50 text-slate-800 border border-slate-200">Data: <strong>${escapeHtml(rec.dataEmissao)}</strong></span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-50 text-slate-800 border border-slate-200">CPF: <strong>${escapeHtml(maskCpf(rec.cpf))}</strong></span>
               </div>
             </div>
 
-            <p class="text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-3.5 leading-relaxed">
-              <strong>Resumo da triagem:</strong> ${escapeHtml(rec.resumoExecutivo)}
+            <p class="text-sm font-medium text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 leading-snug">
+              ${escapeHtml(rec.resumoExecutivo)}
             </p>
 
+            ${pillsHtml}
+
+            ${devolutivaHtml}
+
             ${criteriosHtml ? `
-              <details open class="border border-slate-200 rounded-xl px-4 py-3">
-                <summary class="cursor-pointer text-sm font-bold text-slate-900 select-none">Checklist de Verificação (7 critérios)</summary>
+              <details class="border border-slate-200 rounded-xl px-3.5 py-2">
+                <summary class="cursor-pointer text-xs font-bold text-slate-700 select-none">Ver checklist completo (7 critérios)</summary>
                 <ul class="mt-2">${criteriosHtml}</ul>
               </details>
             ` : ''}
-
-            ${devolutivaHtml}
           </article>
         `;
       }).join('');
@@ -900,9 +1190,9 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
         showToast('Não há resultados para exportar.');
         return;
       }
-      const headers = ['Arquivo', 'Status', 'Tipo de Documento', 'Nome', 'CPF', 'CID', 'Data Emissao', 'Permanente', 'Resumo', 'Devolutiva'];
-      const rows = records.map(r => [
-        r.arquivo, r.status, r.tipoDocumento, maskName(r.nome), maskCpf(r.cpf),
+      const headers = ['Arquivo', 'Status', 'Tipo de Documento', 'Nome', 'CPF', 'CID', 'Data Emissao', 'Permanencia', 'Resumo', 'Devolutiva'];
+      const rows = records.map((r, idx) => [
+        maskFilename(r.arquivo, idx), r.status, r.tipoDocumento, maskName(r.nome), maskCpf(r.cpf),
         r.cid, r.dataEmissao, r.permanente, r.resumoExecutivo, r.mensagemDevolutiva
       ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
 
@@ -927,6 +1217,27 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
     function closeApiModal() {
       document.getElementById('apiModal').classList.add('hidden');
     }
+
+    document.getElementById('zoomOutBtn').addEventListener('click', () => {
+      currentZoom = Math.max(0.85, currentZoom - 0.05);
+      applyAccessibilitySettings();
+    });
+
+    document.getElementById('zoomInBtn').addEventListener('click', () => {
+      currentZoom = Math.min(1.3, currentZoom + 0.05);
+      applyAccessibilitySettings();
+    });
+
+    document.getElementById('zoomResetBtn').addEventListener('click', () => {
+      currentZoom = 1.0;
+      applyAccessibilitySettings();
+    });
+
+    document.getElementById('toggleContrastBtn').addEventListener('click', () => {
+      const next = localStorage.getItem(CONTRAST_KEY) !== 'true';
+      localStorage.setItem(CONTRAST_KEY, String(next));
+      applyAccessibilitySettings();
+    });
 
     document.getElementById('openApiModalBtn').addEventListener('click', openApiModal);
     document.getElementById('closeApiModalBtn').addEventListener('click', closeApiModal);
@@ -981,9 +1292,9 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
     });
 
     document.getElementById('loadDemoBtn').addEventListener('click', () => {
-      records = [...DEMO_RECORDS];
+      records = pickRandomDemoBatch(4);
       renderAll();
-      showToast('4 laudos fictícios carregados para demonstração.');
+      showToast('Novo lote fictício sorteado! Clique novamente para variar os casos.');
     });
 
     document.getElementById('fileInput').addEventListener('change', (e) => processFiles(e.target.files));
@@ -1023,6 +1334,7 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido neste esquema exato:
       });
     });
 
+    applyAccessibilitySettings();
     updateApiStatusUI();
     renderAll();
   </script>
