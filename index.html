@@ -34,13 +34,17 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .spinner { animation: spin 0.9s linear infinite; }
 
-    /* Modo Alto Contraste */
-    body.high-contrast { background-color: #09090B !important; color: #FAFAFA !important; }
+    /* Modo Alto Contraste corrigido (fundo escuro garantido em todos os botões e badges) */
+    body.high-contrast {
+      background-color: #09090B !important;
+      color: #FAFAFA !important;
+    }
     body.high-contrast header,
     body.high-contrast main section,
     body.high-contrast article,
     body.high-contrast details,
-    body.high-contrast #apiModal > div {
+    body.high-contrast #apiModal > div,
+    body.high-contrast #toast {
       background-color: #111827 !important;
       color: #FAFAFA !important;
       border-color: #A78BFA !important;
@@ -64,9 +68,15 @@
     body.high-contrast .bg-emerald-50,
     body.high-contrast .bg-amber-50,
     body.high-contrast .bg-rose-50,
-    body.high-contrast .bg-slate-100 {
-      background-color: #1F2937 !important;
-      border-color: #93C5FD !important;
+    body.high-contrast .bg-slate-100,
+    body.high-contrast .bg-slate-200,
+    body.high-contrast .bg-emerald-100,
+    body.high-contrast .bg-amber-100,
+    body.high-contrast .bg-rose-100,
+    body.high-contrast .bg-white {
+      background-color: #18181B !important;
+      color: #FAFAFA !important;
+      border-color: #A78BFA !important;
     }
     body.high-contrast input,
     body.high-contrast textarea,
@@ -76,7 +86,25 @@
       border-color: #FDE047 !important;
     }
     body.high-contrast button {
-      border: 1px solid #FDE047 !important;
+      background-color: #09090B !important;
+      color: #FDE047 !important;
+      border: 2px solid #FDE047 !important;
+    }
+    body.high-contrast button span {
+      color: #FDE047 !important;
+    }
+    body.high-contrast button:hover {
+      background-color: #27272A !important;
+    }
+    body.high-contrast button[aria-pressed="true"],
+    body.high-contrast .filter-btn.bg-slate-900 {
+      background-color: #FDE047 !important;
+      color: #09090B !important;
+      border-color: #FDE047 !important;
+    }
+    body.high-contrast button[aria-pressed="true"] span,
+    body.high-contrast .filter-btn.bg-slate-900 span {
+      color: #09090B !important;
     }
     body.high-contrast .focus-ring:focus-visible {
       outline: 3px solid #FDE047 !important;
